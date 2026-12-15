@@ -189,7 +189,8 @@
         }
 
         .card-air {
-            background: linear-gradient(180deg, rgba(226, 245, 232, 0.96) 0%, rgba(255, 255, 255, 0.95) 45%);
+            background: linear-gradient(180deg, rgba(226, 245, 232, 0.96) 0%, rgba(255, 255, 255, 0.95) 65%);
+            transition: background 0.4s ease;
         }
 
         .section-title {
@@ -297,7 +298,7 @@
 
         /* Air Quality Section */
         .aqi-banner {
-            background: #ffffff;
+            background: rgba(255, 255, 255, 0.92);
             border-radius: 14px;
             padding: 14px 18px;
             display: flex;
@@ -340,7 +341,7 @@
         }
 
         .station-card {
-            background: #ffffff;
+            background: rgba(255, 255, 255, 0.94);
             border-radius: 14px;
             padding: 15px 16px;
             border: 1px solid var(--border-light);
@@ -623,7 +624,7 @@
         </section>
 
         <!-- Air Quality Card -->
-        <section class="card card-air" aria-labelledby="airHeading">
+        <section class="card card-air" id="airCard" aria-labelledby="airHeading">
             <div class="section-title" id="airHeading">
                 <span>Stav ovzdušia</span>
                 <span class="section-subtitle">Prachové častice PM2.5</span>
@@ -788,14 +789,46 @@
 
         function classifyAQI(aqi) {
             if (aqi === null || aqi === undefined || isNaN(Number(aqi))) {
-                return { label: "NEZNÁMY", color: "#78909c" };
+                return {
+                    label: "NEZNÁMY",
+                    color: "#78909c",
+                    bgGradient: "linear-gradient(180deg, rgba(236, 239, 241, 0.96) 0%, rgba(255, 255, 255, 0.95) 65%)"
+                };
             }
             const val = Number(aqi);
-            if (val <= 50) return { label: "DOBRÝ", color: "#43a047" };
-            if (val <= 100) return { label: "PRIJATEĽNÝ", color: "#8bc34a" };
-            if (val <= 150) return { label: "ZHORŠENÝ", color: "#fbc02d" };
-            if (val <= 200) return { label: "ZLÝ", color: "#f57c00" };
-            return { label: "VEĽMI ZLÝ", color: "#e53935" };
+            if (val <= 50) {
+                return {
+                    label: "DOBRÝ",
+                    color: "#43a047",
+                    bgGradient: "linear-gradient(180deg, rgba(216, 243, 224, 0.97) 0%, rgba(255, 255, 255, 0.95) 65%)"
+                };
+            }
+            if (val <= 100) {
+                return {
+                    label: "PRIJATEĽNÝ",
+                    color: "#8bc34a",
+                    bgGradient: "linear-gradient(180deg, rgba(235, 247, 214, 0.97) 0%, rgba(255, 255, 255, 0.95) 65%)"
+                };
+            }
+            if (val <= 150) {
+                return {
+                    label: "ZHORŠENÝ",
+                    color: "#fbc02d",
+                    bgGradient: "linear-gradient(180deg, rgba(255, 246, 204, 0.97) 0%, rgba(255, 255, 255, 0.95) 65%)"
+                };
+            }
+            if (val <= 200) {
+                return {
+                    label: "ZLÝ",
+                    color: "#f57c00",
+                    bgGradient: "linear-gradient(180deg, rgba(255, 228, 201, 0.97) 0%, rgba(255, 255, 255, 0.95) 65%)"
+                };
+            }
+            return {
+                label: "VEĽMI ZLÝ",
+                color: "#e53935",
+                bgGradient: "linear-gradient(180deg, rgba(255, 214, 214, 0.97) 0%, rgba(255, 255, 255, 0.95) 65%)"
+            };
         }
 
         function getWeatherVisual(temp, precipRate, precipTotal) {
@@ -988,6 +1021,11 @@
             const aqiBadge = document.getElementById("aqiBadge");
             aqiBadge.textContent = aqiInfo.label;
             aqiBadge.style.backgroundColor = aqiInfo.color;
+
+            const airCard = document.getElementById("airCard");
+            if (airCard) {
+                airCard.style.background = aqiInfo.bgGradient;
+            }
 
             // 3. Odporúčania
             updateRecommendations(maxPm, temp, precipRate, precipTotal);
