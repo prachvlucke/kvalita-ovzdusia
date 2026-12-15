@@ -1,0 +1,625 @@
+<!-- ... existing code ... -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aktuálne údaje o počasí a kvalite ovzdušia v Lietavskej Lúčke:</title>
+    <!-- Načítanie Tailwind CSS -->
+<!-- ... existing code ... -->
+                <!-- Textová časť hlavičky -->
+                <div class="flex-1 text-center sm:text-left flex flex-col justify-between">
+                    <div>
+                        <h1 id="location-title" class="text-xl sm:text-3xl font-extrabold tracking-tight text-white leading-snug">
+                            Aktuálne údaje o počasí a kvalite ovzdušia v Lietavskej Lúčke:
+                        </h1>
+                    </div>
+
+                    <div class="mt-3 pt-2 border-t border-white/15 flex flex-wrap items-center justify-center sm:justify-between gap-2.5">
+                        <span id="header-date-badge" class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 text-white backdrop-blur-sm border border-white/15">
+                            Načítavam čas aktualizácie...
+                        </span>
+                        <button id="refresh-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-[#163c52] hover:bg-sky-50 active:scale-95 font-bold text-xs shadow-sm transition cursor-pointer">
+                            <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                            </svg>
+                            <span>Obnoviť dáta</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+<!-- ... existing code ... -->
+                    <!-- Vietor -->
+                    <div class="flex items-center gap-3 text-sm sm:text-base">
+                        <div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8h10a3 3 0 10-3-3m-7 7h15a3 3 0 11-3 3m-12 1h8a2 2 0 11-2 2"/>
+                            </svg>
+                        </div>
+                        <span class="text-slate-600">Vietor:</span>
+                        <span id="weather-wind" class="font-bold text-slate-900 ml-auto">—</span>
+                    </div>
+
+                    <!-- Vlhkosť -->
+                    <div class="flex items-center gap-3 text-sm sm:text-base">
+                        <div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3.25c-3.5 4.2-6 7.4-6 10.5a6 6 0 0012 0c0-3.1-2.5-6.3-6-10.5z"/>
+                            </svg>
+                        </div>
+                        <span class="text-slate-600">Vlhkosť:</span>
+                        <span id="weather-humidity" class="font-bold text-slate-900 ml-auto">—</span>
+                    </div>
+
+                    <!-- Tlak -->
+                    <div class="flex items-center gap-3 text-sm sm:text-base">
+                        <div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 12l3.5-3.5M12 7v1"/>
+                            </svg>
+                        </div>
+                        <span class="text-slate-600">Tlak:</span>
+                        <span id="weather-pressure" class="font-bold text-slate-900 ml-auto">—</span>
+                    </div>
+
+                    <!-- Zrážky -->
+                    <div class="flex items-center gap-3 text-sm sm:text-base">
+                        <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 16.5A4.5 4.5 0 016 7.55a5.5 5.5 0 0110.75-1.1A4 4 0 0117.5 14.5H7m2 3.5l-1 2m4-2l-1 2m4-2l-1 2"/>
+                            </svg>
+                        </div>
+                        <span class="text-slate-600">Zrážky:</span>
+                        <span id="weather-precip" class="font-bold text-slate-900 ml-auto">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spodná lišta: Východ a západ slnka -->
+            <div id="sun-times-bar" class="mt-6 pt-3.5 px-4 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs sm:text-sm font-medium text-slate-700">
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m12.728 0l-1.414-1.414M7.05 7.05L5.636 5.636M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <span>Východ: <strong id="sun-rise" class="text-slate-900">—</strong></span>
+        <!-- 3. KARTA STAV OVZDUŠIA (CELKOVÉ AQI + PM2.5 PRE ŽILINSKÚ CESTU A DOLINKU) -->
+        <section class="rounded-3xl bg-gradient-to-br from-white/95 via-emerald-50/40 to-sky-50/60 backdrop-blur-md p-5 sm:p-7 shadow-lg border border-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-sm sm:text-base font-extrabold tracking-wider uppercase text-slate-800">
+                    Stav ovzdušia
+                </h2>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+                    Celkové AQI • Meracie stanice PM2.5
+                </span>
+            </div>
+
+            <!-- Hlavný horný banner: Celkový Index kvality ovzdušia (AQI) -->
+            <div id="aqi-banner-card" class="rounded-2xl bg-white/90 p-4 sm:px-5 sm:py-4 shadow-sm border border-emerald-200/80 flex flex-wrap items-center justify-between gap-3 mb-4 transition-all">
+                <div class="flex items-baseline gap-2.5">
+                    <span class="text-sm sm:text-base font-semibold text-slate-700">Index kvality ovzdušia (AQI):</span>
+                    <span id="aqi-total-val" class="text-2xl sm:text-3xl font-extrabold text-slate-900">—</span>
+                </div>
+                <span id="aqi-total-badge" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide bg-slate-100 text-slate-600 shadow-xs">
+                    Načítavam
+                </span>
+            </div>
+
+            <!-- Dve samostatné karty vedľa seba (na mobile pod sebou) len pre PM2.5 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Stanica 1: Žilinská cesta -->
+                <article id="station-zilinska-card" class="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between transition-all">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900 leading-tight">Žilinská cesta</h3>
+                                <p class="text-xs font-medium text-slate-500 mt-0.5">Hlavný ťah • Lietavská Lúčka</p>
+                            </div>
+                            <span id="zilinska-dot" class="w-3.5 h-3.5 rounded-full bg-slate-300 mt-1 shrink-0 ring-4 ring-slate-100"></span>
+                        </div>
+
+                        <div class="mt-4 flex items-baseline gap-1.5">
+                            <span id="zilinska-pm25-val" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#163c52]">—</span>
+                            <span class="text-sm font-semibold text-slate-500">µg/m³</span>
+                            <span class="ml-auto text-xs font-bold uppercase tracking-wider text-slate-400">PM2.5</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span id="zilinska-badge" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">
+                            Bez dát
+                        </span>
+                        <span id="zilinska-time" class="text-[11px] font-medium text-slate-400"></span>
+                    </div>
+                </article>
+
+                <!-- Stanica 2: Dolinka (ul. J. Bytčiančina) -->
+                <article id="station-dolinka-card" class="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between transition-all">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900 leading-tight">Dolinka</h3>
+                                <p class="text-xs font-medium text-slate-500 mt-0.5">ul. J. Bytčiančina</p>
+                            </div>
+                            <span id="dolinka-dot" class="w-3.5 h-3.5 rounded-full bg-slate-300 mt-1 shrink-0 ring-4 ring-slate-100"></span>
+                        </div>
+
+                        <div class="mt-4 flex items-baseline gap-1.5">
+                            <span id="dolinka-pm25-val" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#163c52]">—</span>
+                            <span class="text-sm font-semibold text-slate-500">µg/m³</span>
+                            <span class="ml-auto text-xs font-bold uppercase tracking-wider text-slate-400">PM2.5</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span id="dolinka-badge" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">
+                            Bez dát
+                        </span>
+                        <span id="dolinka-time" class="text-[11px] font-medium text-slate-400"></span>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- 4. KARTA ODPORÚČANIA -->
+<!-- ... existing code ... -->
+        <!-- 5. PÄTIČKA -->
+        <footer class="pt-1 pb-4 text-center text-xs sm:text-sm text-slate-700 px-2">
+            <p class="font-semibold text-slate-800">
+                Meteo &amp; Air Quality Lietavská Lúčka • Monitoring PM2.5 (Žilinská cesta &amp; Dolinka – ul. J. Bytčiančina)
+            </p>
+            <p id="footer-updated-text" class="text-xs text-slate-600 mt-1">Posledná aktualizácia: zisťujem...</p>
+        </footer>
+
+    </main>
+
+    <script>
+// ... existing code ... -->
+        /**
+         * Určenie stavového odznaku a farby pre celkový Index kvality ovzdušia (AQI)
+         * 0 – 50: DOBRÝ (zelená)
+         * 51 – 100: PRIJATEĽNÝ (žltá/jantárová)
+         * 101 – 150: ZHORŠENÝ (oranžová)
+         * > 150: ZLÝ (červená)
+         */
+        function getAqiClassification(aqiVal, customText) {
+            const num = parseFloat(String(aqiVal).replace(',', '.'));
+            const txtLower = String(customText || '').toLowerCase();
+
+            if (!isNaN(num)) {
+                if (num <= 50) {
+                    return {
+                        label: customText || 'DOBRÝ',
+                        badgeClass: 'bg-emerald-600 text-white',
+                        borderClass: 'border-emerald-200/90'
+                    };
+                }
+                if (num <= 100) {
+                    return {
+                        label: customText || 'PRIJATEĽNÝ',
+                        badgeClass: 'bg-amber-400 text-slate-900',
+                        borderClass: 'border-amber-200'
+                    };
+                }
+                if (num <= 150) {
+                    return {
+                        label: customText || 'ZHORŠENÝ',
+                        badgeClass: 'bg-orange-500 text-white',
+                        borderClass: 'border-orange-300'
+                    };
+                }
+                return {
+                    label: customText || 'ZLÝ',
+                    badgeClass: 'bg-red-600 text-white',
+                    borderClass: 'border-red-300'
+                };
+            }
+
+            if (txtLower.includes('dobr') || txtLower.includes('výborn')) {
+                return { label: customText, badgeClass: 'bg-emerald-600 text-white', borderClass: 'border-emerald-200/90' };
+            }
+            if (txtLower.includes('prijate')) {
+                return { label: customText, badgeClass: 'bg-amber-400 text-slate-900', borderClass: 'border-amber-200' };
+            }
+            if (txtLower.includes('zhorš')) {
+                return { label: customText, badgeClass: 'bg-orange-500 text-white', borderClass: 'border-orange-300' };
+            }
+            if (txtLower.includes('zl')) {
+                return { label: customText, badgeClass: 'bg-red-600 text-white', borderClass: 'border-red-300' };
+            }
+
+            return {
+                label: customText || 'NEDOSTUPNÉ',
+                badgeClass: 'bg-slate-100 text-slate-600',
+                borderClass: 'border-slate-200/80'
+            };
+        }
+
+        /**
+         * Výpočet orientačného AQI z PM2.5 (US EPA vzorec), ak v JSON-e chýba priame AQI
+         */
+        function estimateAqiFromPm25(pm25) {
+            if (pm25 === null || isNaN(pm25)) return null;
+            if (pm25 <= 12.0) return Math.round((50 / 12.0) * pm25);
+            if (pm25 <= 35.4) return Math.round(((100 - 51) / (35.4 - 12.1)) * (pm25 - 12.1) + 51);
+            if (pm25 <= 55.4) return Math.round(((150 - 101) / (55.4 - 35.5)) * (pm25 - 35.5) + 101);
+            if (pm25 <= 150.4) return Math.round(((200 - 151) / (150.4 - 55.5)) * (pm25 - 55.5) + 151);
+            return Math.min(500, Math.round(((300 - 201) / (250.4 - 150.5)) * (pm25 - 150.5) + 201));
+        }
+
+        /**
+         * Určenie stavového odznaku a farby pre PM2.5 podľa európskych / WHO limitov:
+         * 0 – 10 µg/m³: "Výborná úroveň" (tmavozelená)
+         * 10.1 – 20 µg/m³: "Dobrá úroveň" (svetlozelená)
+         * 20.1 – 25 µg/m³: "Prijateľná úroveň" (žltá/jantárová)
+         * 25.1 – 50 µg/m³: "Zhoršená úroveň" (oranžová)
+         * > 50 µg/m³: "Zlá úroveň" (červená)
+         */
+        function getPm25Classification(pm25Val) {
+            const num = parseFloat(String(pm25Val).replace(',', '.'));
+            if (isNaN(num)) {
+                return {
+                    label: 'Nedostupné',
+                    badgeClass: 'bg-slate-100 text-slate-600',
+                    dotClass: 'bg-slate-300 ring-slate-100',
+                    borderClass: 'border-slate-200/80'
+                };
+            }
+            if (num <= 10) {
+                return {
+                    label: 'Výborná úroveň',
+                    badgeClass: 'bg-emerald-700 text-white',
+                    dotClass: 'bg-emerald-700 ring-emerald-100',
+                    borderClass: 'border-emerald-300/80'
+                };
+            }
+            if (num <= 20) {
+                return {
+                    label: 'Dobrá úroveň',
+                    badgeClass: 'bg-emerald-500 text-white',
+                    dotClass: 'bg-emerald-500 ring-emerald-100',
+                    borderClass: 'border-emerald-200'
+                };
+            }
+            if (num <= 25) {
+                return {
+                    label: 'Prijateľná úroveň',
+                    badgeClass: 'bg-amber-400 text-slate-900',
+                    dotClass: 'bg-amber-400 ring-amber-100',
+                    borderClass: 'border-amber-200'
+                };
+            }
+            if (num <= 50) {
+                return {
+                    label: 'Zhoršená úroveň',
+                    badgeClass: 'bg-orange-500 text-white',
+                    dotClass: 'bg-orange-500 ring-orange-100',
+                    borderClass: 'border-orange-300'
+                };
+            }
+            return {
+                label: 'Zlá úroveň',
+                badgeClass: 'bg-red-600 text-white',
+                dotClass: 'bg-red-600 ring-red-100',
+                borderClass: 'border-red-300'
+            };
+        }
+
+        /**
+         * Extrakcia hodnoty PM2.5 a času merania z objektu alebo priamej hodnoty senzora
+         */
+        function parseStationPayload(stationData) {
+            if (stationData === null || stationData === undefined) {
+                return { value: null, timestamp: null };
+            }
+            if (typeof stationData === 'number' || typeof stationData === 'string') {
+                const parsed = parseFloat(String(stationData).replace(',', '.'));
+                return { value: isNaN(parsed) ? null : parsed, timestamp: null };
+            }
+            if (typeof stationData === 'object') {
+                const rawVal = getVal(stationData, [
+                    'pm25', 'pm2_5', 'PM25', 'PM2_5', 'pm2.5', 'PM2.5',
+                    'hodnota', 'value', 'val', 'meranie',
+                    'ovzdusie.pm25', 'ovzdusie.pm2_5', 'data.pm25', 'data.pm2_5'
+                ]);
+                const rawTs = getVal(stationData, [
+                    'timestamp', 'updated_at', 'updatedAt', 'cas', 'time', 'merane', 'last_updated'
+                ]);
+                let numVal = null;
+                if (rawVal !== null) {
+                    if (typeof rawVal === 'object') {
+                        const nested = getVal(rawVal, ['hodnota', 'value', 'val']);
+                        if (nested !== null) numVal = parseFloat(String(nested).replace(',', '.'));
+                    } else {
+                        numVal = parseFloat(String(rawVal).replace(',', '.'));
+                    }
+                }
+                return {
+                    value: numVal !== null && !isNaN(numVal) ? numVal : null,
+                    timestamp: parseTimestamp(rawTs)
+                };
+            }
+            return { value: null, timestamp: null };
+        }
+
+        /**
+         * Robustné vyhľadanie údajov pre dve konkrétne stanice:
+         * 1. Žilinská cesta
+         * 2. Dolinka (ul. J. Bytčiančina)
+         */
+        function extractTwoStations(data) {
+            const airRoot = getVal(data, ['ovzdusie', 'stav_ovzdusia', 'air_quality', 'airQuality', 'senzory', 'stations', 'stanice'], data);
+
+            const zilinskaKeys = [
+                'zilinska', 'zilinska_cesta', 'zilinskaCesta', 'Zilinska Cesta', 'Žilinská cesta',
+                'zilinska-cesta', 'station_1', 'senzor_1', 'sensor_1'
+            ];
+            const dolinkaKeys = [
+                'dolinka', 'Dolinka', 'bytciancina', 'j_bytciancina', 'jbytciancina',
+                'ul_j_bytciancina', 'Dolinka (ul. J. Bytčiančina)', 'station_2', 'senzor_2', 'sensor_2'
+            ];
+
+            let zilinskaRaw = getVal(airRoot, zilinskaKeys, getVal(data, zilinskaKeys));
+            let dolinkaRaw = getVal(airRoot, dolinkaKeys, getVal(data, dolinkaKeys));
+
+            // Ak sú stanice uložené ako pole objektov (napr. data.senzory = [...] alebo data.ovzdusie.stations = [...])
+            const candidateArrays = [
+                Array.isArray(airRoot) ? airRoot : null,
+                Array.isArray(airRoot?.senzory) ? airRoot.senzory : null,
+                Array.isArray(airRoot?.stations) ? airRoot.stations : null,
+                Array.isArray(airRoot?.stanice) ? airRoot.stanice : null,
+                Array.isArray(airRoot?.sensors) ? airRoot.sensors : null,
+                Array.isArray(data?.senzory) ? data.senzory : null,
+                Array.isArray(data?.stations) ? data.stations : null,
+                Array.isArray(data?.stanice) ? data.stanice : null
+            ].filter(Boolean);
+
+            for (const arr of candidateArrays) {
+                if (!zilinskaRaw) {
+                    zilinskaRaw = arr.find(item => {
+                        const label = String(getVal(item, ['nazov', 'name', 'lokalita', 'location', 'ulica', 'street', 'id'], '')).toLowerCase();
+                        return label.includes('žilin') || label.includes('zilin');
+                    }) || (arr.length >= 1 ? arr[0] : null);
+                }
+                if (!dolinkaRaw) {
+                    dolinkaRaw = arr.find(item => {
+                        const label = String(getVal(item, ['nazov', 'name', 'lokalita', 'location', 'ulica', 'street', 'id'], '')).toLowerCase();
+                        return label.includes('dolink') || label.includes('bytčian') || label.includes('bytcian');
+                    }) || (arr.length >= 2 ? arr[1] : null);
+                }
+            }
+
+            // Záložný variant: ak sú v objekte dve vnorené stanice pod ľubovoľnými kľúčmi
+            if ((!zilinskaRaw || !dolinkaRaw) && airRoot && typeof airRoot === 'object' && !Array.isArray(airRoot)) {
+                const entries = Object.entries(airRoot);
+                for (const [k, v] of entries) {
+                    const kl = k.toLowerCase();
+                    if (!zilinskaRaw && (kl.includes('zilin') || kl.includes('žilin'))) zilinskaRaw = v;
+                    if (!dolinkaRaw && (kl.includes('dolink') || kl.includes('bytcian') || kl.includes('bytčian'))) dolinkaRaw = v;
+                }
+            }
+
+            // Posledná záloha, ak JSON obsahuje iba jednu spoločnú hodnotu pm25
+            if (!zilinskaRaw && !dolinkaRaw) {
+                const fallbackPm25 = getVal(airRoot, ['pm25', 'pm2_5', 'PM25', 'PM2_5'], getVal(data, ['pm25', 'pm2_5']));
+                if (fallbackPm25 !== null) {
+                    zilinskaRaw = fallbackPm25;
+                }
+            }
+
+            return {
+                zilinska: parseStationPayload(zilinskaRaw),
+                dolinka: parseStationPayload(dolinkaRaw)
+            };
+        }
+
+        /**
+         * Vykreslenie jednej karty stanice PM2.5
+         */
+        function renderStationCard(prefix, stationInfo) {
+            const valEl = document.getElementById(`${prefix}-pm25-val`);
+            const badgeEl = document.getElementById(`${prefix}-badge`);
+            const dotEl = document.getElementById(`${prefix}-dot`);
+            const timeEl = document.getElementById(`${prefix}-time`);
+            const cardEl = document.getElementById(`station-${prefix}-card`);
+
+            const status = getPm25Classification(stationInfo.value);
+
+            if (stationInfo.value !== null) {
+                // Formátovanie na max 1 desatinné miesto (ak nie je celé číslo)
+                const formatted = Number.isInteger(stationInfo.value)
+                    ? String(stationInfo.value)
+                    : stationInfo.value.toFixed(1).replace('.', ',');
+                valEl.textContent = formatted;
+            } else {
+                valEl.textContent = '—';
+            }
+
+            badgeEl.textContent = status.label;
+            badgeEl.className = `px-3 py-1 rounded-lg text-xs font-bold ${status.badgeClass}`;
+            dotEl.className = `w-3.5 h-3.5 rounded-full mt-1 shrink-0 ring-4 ${status.dotClass}`;
+            cardEl.className = `rounded-2xl bg-white p-5 shadow-sm border flex flex-col justify-between transition-all ${status.borderClass}`;
+
+            if (stationInfo.timestamp) {
+                timeEl.textContent = `Merané: ${formatTime(stationInfo.timestamp)}`;
+            } else {
+                timeEl.textContent = '';
+            }
+        }
+
+        /**
+         * Hlavná funkcia na vykreslenie údajov do HTML
+         */
+        function renderDashboard(data) {
+            // 1. KONTROLA ČASOVEJ PEČIATKY (30 MINÚT)
+            const rawTs = getVal(data, [
+                'timestamp', 'updated_at', 'updatedAt', 'last_updated', 'lastUpdated',
+                'cas', 'cas_aktualizacie', 'datum_cas', 'datetime', 'generated_at', 'time', 'date',
+                'meta.timestamp', 'meta.updated_at', 'pocasie.timestamp', 'pocasie.updated_at'
+            ]);
+
+            const dataDate = parseTimestamp(rawTs);
+            const now = new Date();
+            const warningBanner = document.getElementById('stale-warning-banner');
+            const warningTitle = document.getElementById('warning-title');
+            const warningMessage = document.getElementById('warning-message');
+            const freshnessPill = document.getElementById('freshness-pill');
+            const headerBadge = document.getElementById('header-date-badge');
+            const footerUpdated = document.getElementById('footer-updated-text');
+
+            if (dataDate) {
+                const diffMs = now.getTime() - dataDate.getTime();
+                const diffMinutes = Math.floor(diffMs / 60000);
+
+                const dayNum = dataDate.getDate();
+                const monthName = SLOVAK_MONTHS[dataDate.getMonth()];
+                headerBadge.textContent = `${dayNum}. ${monthName} ${dataDate.getFullYear()} • ${formatTime(dataDate)}`;
+                footerUpdated.textContent = `Posledná aktualizácia údajov: ${formatDateTime(dataDate)}`;
+
+                // Kontrola, či sú dáta staršie ako 30 minút
+                if (diffMs > STALE_LIMIT_MS) {
+                    warningBanner.classList.remove('hidden');
+                    freshnessPill.classList.add('hidden');
+                    warningTitle.textContent = 'Upozornenie: Zobrazené údaje sú staršie ako 30 minút';
+                    warningMessage.textContent = `Posledná aktualizácia prebehla ${formatDateTime(dataDate)} (pred ${diffMinutes} minútami). Údaje nemusia zodpovedať aktuálnemu stavu.`;
+                } else {
+                    warningBanner.classList.add('hidden');
+                    freshnessPill.classList.remove('hidden');
+                    const minsLabel = diffMinutes <= 0 ? 'práve teraz' : `pred ${diffMinutes} min.`;
+                    freshnessPill.textContent = `● Aktuálne (${minsLabel})`;
+                }
+            } else {
+                headerBadge.textContent = `${now.getDate()}. ${SLOVAK_MONTHS[now.getMonth()]} ${now.getFullYear()} • čas neznámy`;
+                footerUpdated.textContent = 'Posledná aktualizácia: neznámy čas';
+                warningBanner.classList.remove('hidden');
+                freshnessPill.classList.add('hidden');
+                warningTitle.textContent = 'Upozornenie: Nepodarilo sa overiť aktuálnosť údajov';
+                warningMessage.textContent = 'V dátovom súbore chýba platný čas aktualizácie, údaje môžu byť staršie ako 30 minút.';
+            }
+
+            // 2. SEKCIA POČASIE
+            const weatherObj = getVal(data, ['pocasie', 'weather', 'aktualne_pocasie', 'current'], data);
+
+            const temp = getVal(weatherObj, ['teplota', 'temperature', 'temp', 'teplota_c', 'temp_c'], getVal(data, ['teplota', 'temperature']));
+            const feelsLike = getVal(weatherObj, ['pocitova_teplota', 'pocitovo', 'feels_like', 'feelsLike', 'apparent_temperature'], getVal(data, ['pocitova_teplota', 'feels_like']));
+            const condition = getVal(weatherObj, ['popis', 'stav', 'description', 'condition', 'text', 'summary', 'pocasie_text'], getVal(data, ['popis_pocasia', 'stav_pocasia']));
+            const iconHint = getVal(weatherObj, ['ikona', 'icon', 'code']);
+
+            // Teplota
+            document.getElementById('weather-temp').textContent = temp !== null ? `${Math.round(Number(temp))}°C` : '—';
+
+            // Ikona počasia
+            document.getElementById('weather-icon-container').innerHTML = renderWeatherIcon(condition, iconHint);
+
+            // Popis a pocitová teplota
+            const summaryParts = [];
+            if (condition) summaryParts.push(condition);
+            if (feelsLike !== null) summaryParts.push(`Pocitovo: ${Math.round(Number(feelsLike))}°C`);
+            document.getElementById('weather-summary').textContent = summaryParts.length > 0
+                ? summaryParts.join(' • ')
+                : '—';
+
+            // Vietor
+            const windSpeed = getVal(weatherObj, ['vietor_rychlost', 'rychlost_vetra', 'vietor', 'wind_speed', 'wind'], getVal(data, ['vietor', 'wind_speed']));
+            const windDir = getVal(weatherObj, ['vietor_smer', 'smer_vetra', 'wind_dir', 'wind_direction'], getVal(data, ['smer_vetra', 'wind_dir']));
+            if (windSpeed !== null) {
+                const speedStr = typeof windSpeed === 'number' ? `${windSpeed} km/h` : String(windSpeed);
+                document.getElementById('weather-wind').textContent = windDir ? `${speedStr} • ${windDir}` : speedStr;
+            } else {
+                document.getElementById('weather-wind').textContent = '—';
+            }
+
+            // Vlhkosť
+            const humidity = getVal(weatherObj, ['vlhkost', 'humidity', 'relativna_vlhkost'], getVal(data, ['vlhkost', 'humidity']));
+            document.getElementById('weather-humidity').textContent = humidity !== null
+                ? (String(humidity).includes('%') ? humidity : `${humidity}%`)
+                : '—';
+
+            // Tlak
+            const pressure = getVal(weatherObj, ['tlak', 'pressure', 'tlak_vzduchu'], getVal(data, ['tlak', 'pressure']));
+            document.getElementById('weather-pressure').textContent = pressure !== null
+            // 3. SEKCIA STAV OVZDUŠIA – CELKOVÉ AQI + PM2.5 PRE DVE STANICE
+            const airObj = getVal(data, ['ovzdusie', 'stav_ovzdusia', 'air_quality', 'airQuality'], data);
+            const stations = extractTwoStations(data);
+            renderStationCard('zilinska', stations.zilinska);
+            renderStationCard('dolinka', stations.dolinka);
+
+            // Výpočet vyššej z dvoch hodnôt PM2.5
+            const validPmValues = [stations.zilinska.value, stations.dolinka.value].filter(v => v !== null && !isNaN(v));
+            const maxPm25 = validPmValues.length > 0 ? Math.max(...validPmValues) : null;
+
+            // Celkové AQI (z JSON-u alebo orientačne dopočítané z najvyššieho PM2.5)
+            let rawAqi = getVal(airObj, ['aqi', 'AQI', 'index', 'index_kvality_ovzdusia', 'air_quality_index'], getVal(data, ['aqi', 'AQI']));
+            const rawAqiLabel = getVal(airObj, ['aqi_stav', 'aqi_popis', 'stav', 'hodnotenie', 'status', 'level'], getVal(data, ['aqi_stav', 'stav_ovzdusia_text']));
+
+            if (rawAqi !== null && typeof rawAqi === 'object') {
+                rawAqi = getVal(rawAqi, ['hodnota', 'value', 'val', 'index']);
+            }
+            const numericAqi = rawAqi !== null && !isNaN(parseFloat(String(rawAqi).replace(',', '.')))
+                ? Math.round(parseFloat(String(rawAqi).replace(',', '.')))
+                : estimateAqiFromPm25(maxPm25);
+
+            const aqiStatus = getAqiClassification(numericAqi, rawAqiLabel);
+            document.getElementById('aqi-total-val').textContent = numericAqi !== null ? String(numericAqi) : '—';
+            const aqiBadgeEl = document.getElementById('aqi-total-badge');
+            aqiBadgeEl.textContent = aqiStatus.label;
+            aqiBadgeEl.className = `px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wide shadow-xs ${aqiStatus.badgeClass}`;
+            document.getElementById('aqi-banner-card').className = `rounded-2xl bg-white/90 p-4 sm:px-5 sm:py-4 shadow-sm border flex flex-wrap items-center justify-between gap-3 mb-4 transition-all ${aqiStatus.borderClass}`;
+
+            // 4. SEKCIA ODPORÚČANIA
+            const recContainer = document.getElementById('recommendations-content');
+            const customRecs = getVal(data, ['odporucania', 'recommendations', 'tipy', 'upozornenia', 'poznamka']);
+
+            recContainer.innerHTML = '';
+
+            if (Array.isArray(customRecs) && customRecs.length > 0) {
+                customRecs.forEach((rec, idx) => {
+                    const p = document.createElement('p');
+                    p.className = idx === 0 ? 'font-bold text-slate-900' : 'text-xs sm:text-sm text-slate-600';
+                    p.textContent = typeof rec === 'object' ? (rec.text || rec.popis || JSON.stringify(rec)) : rec;
+                    recContainer.appendChild(p);
+                });
+            } else if (typeof customRecs === 'string' && customRecs.trim() !== '') {
+                const p = document.createElement('p');
+                p.className = 'font-semibold text-slate-900';
+                p.textContent = customRecs;
+                recContainer.appendChild(p);
+            } else {
+                const mainAdvice = document.createElement('p');
+                mainAdvice.className = 'font-bold text-slate-900';
+
+                if (maxPm25 !== null && maxPm25 > 50) {
+                    mainAdvice.textContent = `Zlá kvalita ovzdušia (PM2.5 až ${maxPm25.toFixed(1).replace('.', ',')} µg/m³) • Nevetrajte a obmedzte pobyt vonku.`;
+                } else if (maxPm25 !== null && maxPm25 > 25) {
+                    mainAdvice.textContent = `Zhoršená kvalita ovzdušia (PM2.5 až ${maxPm25.toFixed(1).replace('.', ',')} µg/m³) • Vetrajte len krátko a intenzívne, citlivé osoby by mali obmedziť námahu vonku.`;
+                } else if (maxPm25 !== null && maxPm25 > 20) {
+                    mainAdvice.textContent = 'Prijateľná úroveň PM2.5 • Vhodné na bežné vonkajšie aktivity a krátke vyvetranie.';
+                } else if (maxPm25 !== null) {
+                    mainAdvice.textContent = 'Výborná až dobrá úroveň PM2.5 • Vzduch je čistý, ideálny na vetranie a pohyb vonku.';
+                } else {
+                    mainAdvice.textContent = 'Sledujte aktuálne merania PM2.5 na staniciach Žilinská cesta a Dolinka.';
+                }
+                recContainer.appendChild(mainAdvice);
+
+                const subAdvice = document.createElement('p');
+                subAdvice.className = 'text-xs sm:text-sm text-slate-600';
+                const tNum = Number(temp);
+                const condLower = String(condition || '').toLowerCase();
+
+                if (!isNaN(tNum) && tNum <= 1 && (condLower.includes('sneh') || condLower.includes('dážď') || condLower.includes('mrhol') || Number(precip) > 0)) {
+                    subAdvice.textContent = 'Upozornenie k počasiu: Cesty a chodníky v obci môžu byť miestami šmykľavé kvôli zrážkam a nízkym teplotám.';
+                } else if (!isNaN(tNum) && tNum < 0) {
+                    subAdvice.textContent = 'Upozornenie k počasiu: Teplota je pod bodom mrazu, odporúčame teplejšie oblečenie a opatrnosť na cestách.';
+                } else if (condLower.includes('dážď') || condLower.includes('prehánk')) {
+                    subAdvice.textContent = 'Odporúčanie k počasiu: Nezabudnite si dáždnik alebo nepremokavé oblečenie.';
+                } else {
+                    subAdvice.textContent = 'Aktuálne podmienky v Lietavskej Lúčke sú priaznivé na bežný pohyb v obci.';
+                }
+                recContainer.appendChild(subAdvice);
+            }
+        }
+
+        /**
+         * Načítanie dát z GitHub JSON súboru
+         */
+        async function fetchWeatherData() {
+// ... existing code ... -->
