@@ -104,7 +104,6 @@
 
         .refresh-btn {
             background: rgba(255, 255, 255, 0.2);
-            hover: rgba(255, 255, 255, 0.3);
             color: #ffffff;
             border: 1px solid rgba(255, 255, 255, 0.3);
             border-radius: 999px;
@@ -457,6 +456,47 @@
             line-height: 1.4;
         }
 
+        /* Data Sources */
+        .sources-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .source-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 10px 12px;
+            background: #f5f9fb;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+            font-size: 0.9rem;
+        }
+
+        .source-label {
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .source-desc {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .source-link {
+            color: var(--accent-blue);
+            font-weight: 600;
+            text-decoration: none;
+            word-break: break-all;
+            font-size: 0.84rem;
+        }
+
+        .source-link:hover {
+            text-decoration: underline;
+        }
+
         /* Footer */
         .footer {
             text-align: center;
@@ -662,6 +702,37 @@
             </div>
         </section>
 
+        <!-- Data Sources Card -->
+        <section class="card" aria-labelledby="sourcesHeading">
+            <div class="section-title" id="sourcesHeading">
+                <span>Zdroje dát meracích staníc</span>
+                <span class="section-subtitle">Lietavská Lúčka</span>
+            </div>
+            <ul class="sources-list">
+                <li class="source-item">
+                    <div>
+                        <span class="source-label">Meteostanica</span>
+                        <span class="source-desc">– Weather Underground (ILIETA13)</span>
+                    </div>
+                    <a class="source-link" href="https://www.wunderground.com/dashboard/pws/ILIETA13" target="_blank" rel="noopener noreferrer">https://www.wunderground.com/dashboard/pws/ILIETA13</a>
+                </li>
+                <li class="source-item">
+                    <div>
+                        <span class="source-label">AirGradient</span>
+                        <span class="source-desc">– mapa kvality ovzdušia (µg/m³)</span>
+                    </div>
+                    <a class="source-link" href="https://www.airgradient.com/map?zoom=15&long=18.72&lat=49.17&meas=ug_m3" target="_blank" rel="noopener noreferrer">https://www.airgradient.com/map?zoom=15&amp;long=18.72&amp;lat=49.17&amp;meas=ug_m3</a>
+                </li>
+                <li class="source-item">
+                    <div>
+                        <span class="source-label">Nettigo / Madavi</span>
+                        <span class="source-desc">– Grafana senzor (esp8266-4976889, BME280)</span>
+                    </div>
+                    <a class="source-link" href="https://api-rrd.madavi.de:3000/grafana/d/q87EBfWGk/temperature-humidity-pressure?var-chipID=esp8266-4976889&var-type=BME280&var-query0=sensors&from=now-6h&to=now&timezone=browser" target="_blank" rel="noopener noreferrer">https://api-rrd.madavi.de:3000/grafana/d/q87EBfWGk/temperature-humidity-pressure?var-chipID=esp8266-4976889&amp;var-type=BME280&amp;var-query0=sensors&amp;from=now-6h&amp;to=now&amp;timezone=browser</a>
+                </li>
+            </ul>
+        </section>
+
         <footer class="footer">
             Meteo &amp; Air Quality Lietavská Lúčka • Monitoring PM2.5 (Žilinská cesta &amp; Dolinka – ul. J. Bytčiančina)
         </footer>
@@ -842,10 +913,9 @@
             const sources = data.sources || {};
 
             const ws = sources.weather_station || {};
-            const aqDolinka = sources.air_quality || {};      // Senzor doma -> Dolinka (ul. J. Bytčiančina)
-            const aqZilinska = sources.air_quality1 || {};    // Senzor na hlavnej ceste -> Žilinská cesta
+            const aqDolinka = sources.air_quality || {};
+            const aqZilinska = sources.air_quality1 || {};
 
-            // Čas generovania prehľadu
             const genLocal = data.generated_at_local || "--";
             const genAge = computeAgeMinutes(data.generated_at_utc, null);
             document.getElementById("lastUpdatedBadge").textContent =
@@ -895,7 +965,6 @@
             const pmDolinka = dolinkaLatest.values ? dolinkaLatest.values["PM2.5"] : null;
             const pmZilinska = zilinskaLatest.values ? zilinskaLatest.values["PM2.5"] : null;
 
-            // Žilinská cesta
             const zilinskaInfo = classifyPM25(pmZilinska);
             document.getElementById("pm25Zilinska").textContent = formatNumber(pmZilinska, 1);
             document.getElementById("statusZilinska").textContent = zilinskaInfo.label;
@@ -903,7 +972,6 @@
             const ageZil = computeAgeMinutes(zilinskaLatest.measurement_time_utc, zilinskaLatest.age_minutes);
             document.getElementById("ageZilinska").textContent = ageZil !== null ? `pred ${ageZil} min` : "";
 
-            // Dolinka
             const dolinkaInfo = classifyPM25(pmDolinka);
             document.getElementById("pm25Dolinka").textContent = formatNumber(pmDolinka, 1);
             document.getElementById("statusDolinka").textContent = dolinkaInfo.label;
@@ -911,7 +979,6 @@
             const ageDol = computeAgeMinutes(dolinkaLatest.measurement_time_utc, dolinkaLatest.age_minutes);
             document.getElementById("ageDolinka").textContent = ageDol !== null ? `pred ${ageDol} min` : "";
 
-            // Celkové AQI (z vyššej nameranej hodnoty PM2.5)
             const validPms = [pmDolinka, pmZilinska].filter(v => v !== null && v !== undefined && !isNaN(Number(v))).map(Number);
             const maxPm = validPms.length > 0 ? Math.max(...validPms) : null;
             const aqiVal = calculateAQIfromPM25(maxPm);
