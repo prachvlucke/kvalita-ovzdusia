@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📍 Monitoring kvality ovzdušia - Lietavská Lúčka</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
+    <!-- PapaParse pre čítanie CSV -->
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        .spin {
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans leading-relaxed">
+
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <!-- Hlavička -->
+        <header class="mb-5 text-center">
+            <h1 class="text-3xl font-bold text-slate-900 mb-1.5">📍 Monitoring kvality ovzdušia - Lietavská Lúčka</h1>
+            <p class="text-slate-600 text-base">V obci sú dva aktívne merače: <strong>AirGradient</strong> a <strong>Nettigo</strong></p>
+        </header>
+
+        <!-- Kompaktný aktuálny prehľad počasia a kvality ovzdušia -->
+        <section id="liveOverviewCard" class="rounded-xl shadow-md border border-slate-200 p-4 sm:p-5 mb-6 transition-colors duration-300 bg-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/80">
+                <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-600">
+                    <span class="font-bold uppercase tracking-wide text-slate-800">Aktuálny prehľad v obci</span>
+                    <span class="text-slate-400">•</span>
+                    <span id="liveUpdatedBadge" class="bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-200 font-medium text-slate-700">Načítavam čas aktualizácie...</span>
+                </div>
+                <button id="refreshBtn" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-3.5 py-1.5 rounded-lg transition text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm">
+                    <svg id="refreshIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                    Obnoviť dáta
+                </button>
+            </div>
+
+            <!-- Upozornenie na staré / nedostupné živé dáta -->
+            <div id="liveStaleBanner" class="hidden mb-3 bg-amber-100/90 border-l-4 border-amber-600 text-amber-900 px-3 py-2 rounded-r-lg text-xs">
+                <strong id="liveStaleTitle">Upozornenie na aktuálnosť živých dát:</strong>
+                <span id="liveStaleMsg"></span>
+            </div>
+
+            <!-- Priestorovo úsporná mriežka: Počasie + AQI + 2 aktívne stanice -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+                <!-- Počasie -->
+                <div class="lg:col-span-4 bg-white/85 rounded-lg p-3 border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Počasie</span>
+                        <span id="liveWeatherTime" class="text-[11px] text-slate-400"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 my-1">
+                        <div>
+                            <div id="liveTemp" class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-none">-- °C</div>
+                            <div id="liveWeatherDesc" class="text-xs text-slate-500 mt-1">Načítavam...</div>
+                        </div>
+                        <div class="text-right text-xs text-slate-700 space-y-0.5">
+                            <div>💨 Vietor: <strong id="liveWind">-- km/h</strong></div>
+                            <div>💧 Vlhkosť: <strong id="liveHumidity">-- %</strong></div>
+                            <div>⏲️ Tlak: <strong id="livePressure">-- hPa</strong> · 🌧️ <strong id="livePrecip">-- mm</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stav ovzdušia (AQI + obe stanice) -->
+                <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <!-- Celkové AQI -->
+                    <div class="bg-white/90 rounded-lg p-3 border border-slate-200/80 flex flex-col justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Index AQI (PM2.5)</span>
+                        <div class="flex items-center justify-between sm:flex-col sm:items-start gap-2 my-1">
+                            <span id="liveAqiVal" class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-none">--</span>
+                            <span id="liveAqiBadge" class="px-2.5 py-1 rounded-md text-white font-bold text-xs uppercase tracking-wide bg-slate-400">Načítavam</span>
+                        </div>
+                        <span class="text-[11px] text-slate-500">Podľa vyššej hodnoty v obci</span>
+                    </div>
+
+                    <!-- AirGradient - Žilinská cesta -->
+                    <div class="bg-white/90 rounded-lg p-3 border border-slate-200/80 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-bold text-sm text-slate-900">AirGradient</span>
+                                <span id="liveAgeZilinska" class="text-[11px] text-slate-400"></span>
+                            </div>
+                            <div class="text-xs text-slate-500">Žilinská cesta</div>
+                        </div>
+                        <div class="my-1.5 flex items-baseline gap-1">
+                            <span class="text-xs font-semibold text-slate-500 mr-1">PM2.5:</span>
+                            <span id="livePmZilinska" class="text-xl font-extrabold text-slate-900">--</span>
+                            <span class="text-xs text-slate-500">µg/m³</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                            <span id="liveDotZilinska" class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+                            <span id="liveStatusZilinska">Načítavam...</span>
+                        </div>
+                    </div>
+
+                    <!-- Nettigo - Dolinka -->
+                    <div class="bg-white/90 rounded-lg p-3 border border-slate-200/80 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-bold text-sm text-slate-900">Nettigo</span>
+                                <span id="liveAgeDolinka" class="text-[11px] text-slate-400"></span>
+                            </div>
+                            <div class="text-xs text-slate-500">Dolinka (ul. J. Bytčiančina)</div>
+                        </div>
+                        <div class="my-1.5 flex items-baseline gap-1">
+                            <span class="text-xs font-semibold text-slate-500 mr-1">PM2.5:</span>
+                            <span id="livePmDolinka" class="text-xl font-extrabold text-slate-900">--</span>
+                            <span class="text-xs text-slate-500">µg/m³</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                            <span id="liveDotDolinka" class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+                            <span id="liveStatusDolinka">Načítavam...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Upozornenie na chybovosť dát -->
+        <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-800 p-4 rounded-r-lg mb-8 shadow-sm">
+            <div class="flex items-start">
+                <span class="font-bold mr-2">Upozornenie:</span>
+                <p class="text-sm">Zobrazované dáta môžu byť chybné. Namerané hodnoty je vhodné si overiť na zdrojových odkazoch pre každý merač samostatne. Komunitné merače (AirGradient a Nettigo) hodnoty PM10 dopočítavajú, preto nemusia reflektovať reálne hodnoty. Stránka a jej metodika zobrazovania a vyhodnocovania bola vytvorená pomocou AI. Zdrojové dáta sú reálne dáta namerané jednotlivými senzormi.</p>
+            </div>
+        </div>
+
+        <!-- Stavy načítavania CSV -->
+        <div id="statusMessage" class="text-center text-slate-500 mb-4 hidden">Načítavam historické dáta zo zdrojov...</div>
+
+        <!-- Sekcia: Porovnávací graf (AirGradient vs. Nettigo PM2.5) -->
+        <section class="bg-white p-6 rounded-xl shadow-md mb-8 border border-slate-200">
+            <h2 class="text-xl font-bold mb-1.5 text-slate-800">Porovnávací graf</h2>
+            <p class="text-sm text-slate-600 mb-4">
+                Porovnanie nameraných koncentrácií jemných prachových častíc <strong>PM2.5</strong> z oboch aktívnych komunitných meračov v obci – <strong>AirGradient</strong> (Žilinská cesta) a <strong>Nettigo</strong> (Dolinka, ul. J. Bytčiančina). Graf umožňuje sledovať rozdiely medzi hlavným cestným ťahom a pokojnejšou obytnou zónou v zvolenom čase a porovnať ich s odporúčanými limitmi WHO.
+            </p>
+
+            <!-- Ovládacie prvky pre Porovnávací graf -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4 flex flex-wrap gap-4 items-end">
+                <div>
+                    <label for="compTimeRange" class="block text-xs font-semibold text-slate-700 mb-1">Časový úsek:</label>
+                    <select id="compTimeRange" class="bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2">
+                        <option value="24h">Posledných 24 hodín</option>
+                        <option value="7d" selected>Posledných 7 dní</option>
+                        <option value="30d">Posledný mesiac</option>
+                        <option value="all">Všetky dostupné dáta</option>
+                    </select>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-700 mb-1">Spracovanie dát:</span>
+                    <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="radio" name="compAgg" value="raw" class="w-4 h-4 text-blue-600">
+                            <span class="ml-1.5">Všetky dáta</span>
+                        </label>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="radio" name="compAgg" value="hourly" checked class="w-4 h-4 text-blue-600">
+                            <span class="ml-1.5">Hodinové priemery</span>
+                        </label>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="radio" name="compAgg" value="daily" class="w-4 h-4 text-blue-600">
+                            <span class="ml-1.5">Denné priemery</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-700 mb-1">Hranice limitov WHO:</span>
+                    <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="compWho24" checked class="w-4 h-4 text-red-600 rounded">
+                            <span class="ml-1.5">WHO 24-h (15 µg/m³)</span>
+                        </label>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="compWhoAnnual" class="w-4 h-4 text-amber-600 rounded">
+                            <span class="ml-1.5">WHO ročný (5 µg/m³)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative h-80 w-full">
+                <canvas id="chartCompare"></canvas>
+            </div>
+            <div id="sumCompare" class="mt-4 text-sm leading-relaxed space-y-1"></div>
+        </section>
+
+        <!-- Grafy pod sebou: AirGradient, Nettigo a zbaľovací SHMÚ -->
+        <div class="space-y-8">
+            <!-- 1. AirGradient -->
+            <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+                <h2 class="text-xl font-bold mb-1.5 text-slate-800">AirGradient</h2>
+                <p class="text-sm text-slate-600 mb-2">Snímač: Komunitný snímač AirGradient umiestnený v lokalite Žilinská cesta. Poskytuje podrobné reálnomeračné dáta prachových častíc PM2.5, PM10 a relatívnej vlhkosti.</p>
+                <p class="text-sm mb-4"><a href="https://www.airgradient.com/map?zoom=15&amp;long=18.72&amp;lat=49.17&amp;meas=ug_m3" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium">🔗 Zobraziť zdrojové dáta na Mapa AirGradient ↗</a></p>
+
+                <!-- Samostatné ovládacie prvky pre AirGradient -->
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4 flex flex-wrap gap-4 items-end">
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-700 mb-1">Zobrazované hodnoty:</span>
+                        <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" data-sensor="airgradient" data-metric="pm25" checked class="w-4 h-4 text-blue-600 rounded">
+                                <span class="ml-1.5 font-medium">PM2.5</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" data-sensor="airgradient" data-metric="pm10" class="w-4 h-4 text-blue-600 rounded">
+                                <span class="ml-1.5 font-medium">PM10</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" data-sensor="airgradient" data-metric="hum" class="w-4 h-4 text-blue-600 rounded">
+                                <span class="ml-1.5 font-medium">Vlhkosť (%)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="range-airgradient" class="block text-xs font-semibold text-slate-700 mb-1">Časový úsek:</label>
+                        <select id="range-airgradient" data-sensor="airgradient" class="bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2">
+                            <option value="24h">Posledných 24 hodín</option>
+                            <option value="7d">Posledných 7 dní</option>
+                            <option value="30d" selected>Posledný mesiac</option>
+                            <option value="all">Všetky dostupné dáta</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-700 mb-1">Spracovanie dát:</span>
+                        <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="agg-airgradient" value="raw" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Všetky dáta</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="agg-airgradient" value="hourly" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Hodinové priemery</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="agg-airgradient" value="daily" checked class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Denné priemery</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-700 mb-1">Vyhodnotenie limitov:</span>
+                        <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="limit-airgradient" value="none" checked class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Bez zvýraznenia</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="limit-airgradient" value="who" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">WHO (odporúčania 2021)</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="limit-airgradient" value="sk" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Slovenská legislatíva</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative h-80 w-full">
+                    <canvas id="chartAirgradient"></canvas>
+                </div>
+                <div id="sumAirgradient" class="mt-4 text-sm leading-relaxed space-y-1"></div>
+            </div>
+
+            <!-- 2. Nettigo -->
+            <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+                <h2 class="text-xl font-bold mb-1.5 text-slate-800">Nettigo</h2>
+                <p class="text-sm text-slate-600 mb-2">Snímač: Snímač otvorenej siete Sensor.Community (Nettigo / BME280, čip ESP8266-4976889) na ulici J. Bytčiančína. Meria PM2.5, PM10, vlhkosť aj atmosférický tlak.</p>
+                <p class="text-sm mb-4"><a href="https://api-rrd.madavi.de:3000/grafana/d/q87EBfWGk/temperature-humidity-pressure?var-chipID=esp8266-4976889&amp;var-type=BME280&amp;var-query0=sensors&amp;from=now-6h&amp;to=now&amp;timezone=browser" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium">🔗 Zobraziť zdrojové dáta na Grafana Sensor.Community (Madavi) ↗</a></p>
+
+                <!-- Samostatné ovládacie prvky pre Nettigo -->
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4 flex flex-wrap gap-4 items-end">
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-700 mb-1">Zobrazované hodnoty:</span>
+                        <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" data-sensor="nettigo" data-metric="pm25" checked class="w-4 h-4 text-blue-600 rounded">
+                                <span class="ml-1.5 font-medium">PM2.5</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" data-sensor="nettigo" data-metric="pm10" class="w-4 h-4 text-blue-600 rounded">
+                                <span class="ml-1.5 font-medium">PM10</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" data-sensor="nettigo" data-metric="hum" class="w-4 h-4 text-blue-600 rounded">
+                                <span class="ml-1.5 font-medium">Vlhkosť (%)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="range-nettigo" class="block text-xs font-semibold text-slate-700 mb-1">Časový úsek:</label>
+                        <select id="range-nettigo" data-sensor="nettigo" class="bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2">
+                            <option value="24h">Posledných 24 hodín</option>
+                            <option value="7d">Posledných 7 dní</option>
+                            <option value="30d" selected>Posledný mesiac</option>
+                            <option value="all">Všetky dostupné dáta</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-700 mb-1">Spracovanie dát:</span>
+                        <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="agg-nettigo" value="raw" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Všetky dáta</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="agg-nettigo" value="hourly" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Hodinové priemery</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="agg-nettigo" value="daily" checked class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Denné priemery</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-700 mb-1">Vyhodnotenie limitov:</span>
+                        <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="limit-nettigo" value="none" checked class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Bez zvýraznenia</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="limit-nettigo" value="who" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">WHO (odporúčania 2021)</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="limit-nettigo" value="sk" class="w-4 h-4 text-blue-600">
+                                <span class="ml-1.5">Slovenská legislatíva</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative h-80 w-full">
+                    <canvas id="chartNettigo"></canvas>
+                </div>
+                <div id="sumNettigo" class="mt-4 text-sm leading-relaxed space-y-1"></div>
+            </div>
+
+            <!-- 3. SHMÚ (zbaľovací archívny merač) -->
+            <details id="shmuDetails" class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden group">
+                <summary class="p-6 cursor-pointer flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50 transition select-none">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h2 class="text-xl font-bold text-slate-800">SHMÚ (archívne merania)</h2>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">
+                                Stanica už nemeria
+                            </span>
+                        </div>
+                        <p class="text-sm text-slate-600 mt-1">
+                            Mobilná monitorovacia stanica SHMÚ na ul. Májová ukončila meranie v obci – nové dáta už nebudú pribúdať. Kliknutím rozbalíte historický graf.
+                        </p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 bg-blue-50 px-3.5 py-2 rounded-lg border border-blue-200">
+                        <span>Rozbaliť / zbaliť graf</span>
+                        <svg class="w-4 h-4 transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </span>
+                </summary>
+
+                <div class="p-6 pt-2 border-t border-slate-200">
+                    <div class="bg-slate-50 border-l-4 border-slate-400 p-3.5 rounded-r-lg mb-4 text-sm text-slate-700">
+                        <p class="font-semibold text-slate-800 mb-1">ℹ️ Informácia o ukončení merania SHMÚ:</p>
+                        <p>Táto mobilná meracia stanica SHMÚ umiestnená na ul. Májová už v Lietavskej Lúčke nemeria, preto do grafu nebudú pribúdať nové údaje. Časom tu doplníme odkaz na podrobnú analýzu nameraných hodnôt od SHMÚ.</p>
+                    </div>
+
+                    <p class="text-sm mb-4">
+                        <a href="https://www.shmu.sk/sk/?page=2655#koTab" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium">🔗 Oficiálny portál SHMÚ ↗</a>
+                    </p>
+
+                    <!-- Samostatné ovládacie prvky pre SHMÚ -->
+                    <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4 flex flex-wrap gap-4 items-end">
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700 mb-1">Zobrazované hodnoty:</span>
+                            <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" data-sensor="shmu" data-metric="pm25" checked class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="ml-1.5 font-medium">PM2.5</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" data-sensor="shmu" data-metric="pm10" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="ml-1.5 font-medium">PM10</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" data-sensor="shmu" data-metric="hum" class="w-4 h-4 text-blue-600 rounded">
+                                    <span class="ml-1.5 font-medium">Vlhkosť (%)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="range-shmu" class="block text-xs font-semibold text-slate-700 mb-1">Časový úsek:</label>
+                            <select id="range-shmu" data-sensor="shmu" class="bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2">
+                                <option value="24h">Posledných 24 hodín</option>
+                                <option value="7d">Posledných 7 dní</option>
+                                <option value="30d">Posledný mesiac</option>
+                                <option value="all" selected>Všetky dostupné dáta</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700 mb-1">Spracovanie dát:</span>
+                            <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="agg-shmu" value="raw" class="w-4 h-4 text-blue-600">
+                                    <span class="ml-1.5">Všetky dáta</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="agg-shmu" value="hourly" class="w-4 h-4 text-blue-600">
+                                    <span class="ml-1.5">Hodinové priemery</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="agg-shmu" value="daily" checked class="w-4 h-4 text-blue-600">
+                                    <span class="ml-1.5">Denné priemery</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700 mb-1">Vyhodnotenie limitov:</span>
+                            <div class="flex flex-wrap gap-3 items-center bg-white px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="limit-shmu" value="none" checked class="w-4 h-4 text-blue-600">
+                                    <span class="ml-1.5">Bez zvýraznenia</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="limit-shmu" value="who" class="w-4 h-4 text-blue-600">
+                                    <span class="ml-1.5">WHO (odporúčania 2021)</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="limit-shmu" value="sk" class="w-4 h-4 text-blue-600">
+                                    <span class="ml-1.5">Slovenská legislatíva</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="relative h-80 w-full">
+                        <canvas id="chartShmu"></canvas>
+                    </div>
+                    <div id="sumShmu" class="mt-4 text-sm leading-relaxed space-y-1"></div>
+                </div>
+            </details>
+        </div>
+
+        <!-- Sekcia o kvalite ovzdušia a WHO -->
+        <div class="bg-white p-6 rounded-xl shadow-md mt-12 border border-slate-200">
+            <h2 class="text-xl font-semibold mb-3 text-slate-700">O kvalite ovzdušia a vplyve častíc PM2.5 a PM10</h2>
+            <p class="text-sm text-slate-600 leading-relaxed mb-3">
+                Svetová zdravotnícka organizácia (WHO) definuje globálne smernice pre kvalitu ovzdušia s cieľom chrániť zdravie obyvateľstva pred negatívnymi účinkami znečisťujúcich látok. Medzi najvýznamnejšie rizikové faktory patria prachové častice <strong>PM2.5</strong> (jemné častice s priemerom do 2,5 mikrometra) a <strong>PM10</strong> (hrubšie častice do 10 mikrometrov).
+            </p>
+            <p class="text-sm text-slate-600 leading-relaxed">
+                Vzhľadom na svoju miniatúrnu veľkosť dokážu tieto častice preniknúť hlboko do dýchacích ciest. Zatiaľ čo častice PM10 sa zachytávajú v horných dýchacích cestách a prieduškách, menšie častice PM2.5 prechádzajú až do pľúcnych mechúrikov a odtiaľ priamo do krvného obehu. Dlhodobé aj krátkodobé vystavenie vysokým koncentráciám prachových častíc preukázateľne zvyšuje riziko vzniku respiračných ochorení, chronickej bronchitídy, kardiovaskulárnych chorôb a znižuje celkovú kvalitu života.
+            </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-md mt-8 border border-slate-200">
+            <h2 class="text-xl font-semibold mb-3 text-slate-700">Ako stránka hodnotí prekročenia (WHO 2021)</h2>
+            <ul class="text-sm text-slate-600 leading-relaxed list-disc pl-5 space-y-1">
+                <li>WHO určuje pre prachové častice len 24-hodinovú smernicu (PM2.5: 15 µg/m³, PM10: 45 µg/m³) a ročnú (PM2.5: 5 µg/m³, PM10: 15 µg/m³). Hodinová smernica neexistuje, preto sú hodinové a surové hodnoty len informatívne.</li>
+                <li>Denný priemer je priemer hodinových priemerov za kalendárny deň a vyhodnotí sa len pri aspoň 18 hodinách dát (75 %). Neúplné dni sa nehodnotia.</li>
+                <li>Pri voľbe „WHO (odporúčania 2021)“ označujú červené podfarbenie a červené body dni s prekročenou 24-hodinovou smernicou. Voľba „Bez zvýraznenia“ zobrazí len namerané hodnoty.</li>
+                <li>WHO toleruje prekročenie najviac 3–4 dni v roku (99. percentil). Ide o nezáväznú smernicu, nie o zákonný limit. Ročnú smernicu možno posúdiť len z dát za celý rok.</li>
+            </ul>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-md mt-8 border border-slate-200">
+            <h2 class="text-xl font-semibold mb-3 text-slate-700">Ako stránka hodnotí prekročenia (slovenská legislatíva)</h2>
+            <ul class="text-sm text-slate-600 leading-relaxed list-disc pl-5 space-y-1">
+                <li>Platí zákon č. 146/2023 Z. z. o ochrane ovzdušia a vyhláška MŽP SR č. 250/2023 Z. z. o kvalite ovzdušia (účinná od 1. 7. 2023).</li>
+                <li>PM10: denný priemer nad 50 µg/m³ smie byť najviac 35 dní v kalendárnom roku, ročný priemer najviac 40 µg/m³. PM2,5: ročný priemer najviac 20 µg/m³, denný limit sa nestanovuje.</li>
+                <li>Denný priemer je priemer hodinových priemerov za kalendárny deň a vyhodnotí sa pri aspoň 18 hodinách dát (75 %). Pri voľbe „Slovenská legislatíva“ červené podfarbenie označuje dni nad denným limitom PM10. Pre PM2,5 sa zobrazuje len referenčná čiara ročného limitu a priemer od 1. januára.</li>
+                <li>Smogové prahy PM10: informačný 100 a výstražný 150 µg/m³ ako 12-hodinový kĺzavý priemer (SHMÚ vydáva upozornenie, keď sa prekročí 100 a nečaká sa zlepšenie). Stránka uvádza najvyšší 12-hodinový priemer za zvolené obdobie (treba aspoň 9 z 12 hodín dát).</li>
+                <li>Zákonné limity sa posudzujú z referenčných meraní (národná sieť SHMÚ). Údaje z lacných senzorov sú orientačné a nepredstavujú formálne zistenie porušenia zákona.</li>
+                <li>Od roku 2030 majú platiť prísnejšie limity EÚ (smernica 2024/2881): PM2,5 deň 25 / rok 10 a PM10 deň 45 / rok 20 µg/m³.</li>
+            </ul>
+        </div>
+
+        <!-- Odkazy na zdrojové merače v spodnej časti -->
+        <div class="bg-white p-6 rounded-xl shadow-md mt-8 border border-slate-200">
+            <h2 class="text-xl font-semibold mb-3 text-slate-700">Zdroje dát meracích staníc v Lietavskej Lúčke</h2>
+            <ul class="text-sm text-slate-600 space-y-2.5">
+                <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                    <span><strong>AirGradient</strong> – mapa kvality ovzdušia (Žilinská cesta)</span>
+                    <a href="https://www.airgradient.com/map?zoom=15&amp;long=18.72&amp;lat=49.17&amp;meas=ug_m3" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium break-all">airgradient.com/map ↗</a>
+                </li>
+                <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                    <span><strong>Nettigo / Madavi</strong> – Sensor.Community (Dolinka – ul. J. Bytčiančina, ESP8266-4976889)</span>
+                    <a href="https://api-rrd.madavi.de:3000/grafana/d/q87EBfWGk/temperature-humidity-pressure?var-chipID=esp8266-4976889&amp;var-type=BME280&amp;var-query0=sensors&amp;from=now-6h&amp;to=now&amp;timezone=browser" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium break-all">api-rrd.madavi.de (Grafana) ↗</a>
+                </li>
+                <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                    <span><strong>Meteostanica Lietavská Lúčka</strong> – Weather Underground (ILIETA13)</span>
+                    <a href="https://www.wunderground.com/dashboard/pws/ILIETA13" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium break-all">wunderground.com/dashboard/pws/ILIETA13 ↗</a>
+                </li>
+                <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                    <span><strong>SHMÚ</strong> – oficiálny portál kvality ovzdušia (archívna stanica ul. Májová)</span>
+                    <a href="https://www.shmu.sk/sk/?page=2655#koTab" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium break-all">shmu.sk ↗</a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Tlačidlo na stiahnutie kódu stránky -->
+        <div class="mt-8 text-center pb-8">
+            <button onclick="downloadSourceCode()" class="bg-slate-800 hover:bg-slate-900 text-white font-medium px-6 py-3 rounded-lg transition text-sm shadow-md inline-flex items-center gap-2">
+                📥 Stiahnuť zdrojový kód tejto stránky
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. ŽIVÝ PREHĽAD POČASIA A KVALITY OVZDUŠIA (JSON SCHEMA v2)
+           ========================================================= */
+        const LIVE_JSON_URL = "https://raw.githubusercontent.com/jankoprtiska-byte/ranna-uloha-data/main/ranny-prehlad.json";
+        const DEFAULT_MAX_AGE_MINUTES = 30;
+
+        function formatSkNum(val, decimals = 1) {
+            if (val === null || val === undefined || isNaN(Number(val))) return "--";
+            const num = Number(val);
+            return Number.isInteger(num)
+                ? num.toString()
+                : num.toFixed(decimals).replace(".", ",");
+        }
+
+        function degreesToCardinal(deg) {
+            if (deg === null || deg === undefined || isNaN(Number(deg))) return "";
+            const directions = ["S", "SV", "V", "JV", "J", "JZ", "Z", "SZ"];
+            const index = Math.round(((Number(deg) % 360) / 45)) % 8;
+            return directions[index];
+        }
+
+        function classifyPM25(pm) {
+            if (pm === null || pm === undefined || isNaN(Number(pm))) {
+                return { label: "Bez dát", color: "#94a3b8" };
+            }
+            const val = Number(pm);
+            if (val <= 15) return { label: "Dobrá úroveň", color: "#16a34a" };
+            if (val <= 25) return { label: "Prijateľná úroveň", color: "#65a30d" };
+            if (val <= 50) return { label: "Zhoršená úroveň", color: "#eab308" };
+            if (val <= 75) return { label: "Zlý vzduch", color: "#ea580c" };
+            return { label: "Veľmi zlý vzduch", color: "#dc2626" };
+        }
+
+        function calculateAQIfromPM25(pm) {
+            if (pm === null || pm === undefined || isNaN(Number(pm))) return null;
+            const c = Number(pm);
+            if (c <= 12.0) return Math.round((50 / 12.0) * c);
+            if (c <= 35.4) return Math.round(((100 - 51) / (35.4 - 12.1)) * (c - 12.1) + 51);
+            if (c <= 55.4) return Math.round(((150 - 101) / (55.4 - 35.5)) * (c - 35.5) + 101);
+            if (c <= 150.4) return Math.round(((200 - 151) / (150.4 - 55.5)) * (c - 55.5) + 151);
+            if (c <= 250.4) return Math.round(((300 - 201) / (250.4 - 150.5)) * (c - 150.5) + 201);
+            return Math.min(500, Math.round(((500 - 301) / (500.4 - 250.5)) * (c - 250.5) + 301));
+        }
+
+        function classifyAQI(aqi) {
+            if (aqi === null || aqi === undefined || isNaN(Number(aqi))) {
+                return {
+                    label: "NEZNÁMY",
+                    badgeBg: "#64748b",
+                    cardBg: "linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)"
+                };
+            }
+            const val = Number(aqi);
+            if (val <= 50) {
+                return {
+                    label: "DOBRÝ",
+                    badgeBg: "#16a34a",
+                    cardBg: "linear-gradient(180deg, #dcfce7 0%, #ffffff 75%)"
+                };
+            }
+            if (val <= 100) {
+                return {
+                    label: "PRIJATEĽNÝ",
+                    badgeBg: "#65a30d",
+                    cardBg: "linear-gradient(180deg, #ecfccb 0%, #ffffff 75%)"
+                };
+            }
+            if (val <= 150) {
+                return {
+                    label: "ZHORŠENÝ",
+                    badgeBg: "#eab308",
+                    cardBg: "linear-gradient(180deg, #fef9c3 0%, #ffffff 75%)"
+                };
+            }
+            if (val <= 200) {
+                return {
+                    label: "ZLÝ",
+                    badgeBg: "#ea580c",
+                    cardBg: "linear-gradient(180deg, #ffedd5 0%, #ffffff 75%)"
+                };
+            }
+            return {
+                label: "VEĽMI ZLÝ",
+                badgeBg: "#dc2626",
+                cardBg: "linear-gradient(180deg, #fee2e2 0%, #ffffff 75%)"
+            };
+        }
+
+        function computeAgeMinutes(isoUtcString, fallbackAge) {
+            if (isoUtcString) {
+                const parsed = new Date(isoUtcString);
+                if (!isNaN(parsed.getTime())) {
+                    return Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 60000));
+                }
+            }
+            if (fallbackAge !== null && fallbackAge !== undefined && !isNaN(Number(fallbackAge))) {
+                return Number(fallbackAge);
+            }
+            return null;
+        }
+
+        async function loadLiveOverview() {
+            const banner = document.getElementById("liveStaleBanner");
+            const msgEl = document.getElementById("liveStaleMsg");
+
+            try {
+                const res = await fetch(`${LIVE_JSON_URL}?t=${Date.now()}`, { cache: "no-store" });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                const limitMinutes = Number(data.freshness_limit_minutes) || DEFAULT_MAX_AGE_MINUTES;
+                const sources = data.sources || {};
+                const ws = sources.weather_station || {};
+                const aqNettigo = sources.air_quality || {};      // Senzor doma -> Dolinka (ul. J. Bytčiančina)
+                const aqAirGrad = sources.air_quality1 || {};     // Senzor na hlavnej ceste -> Žilinská cesta
+
+                const genLocal = data.generated_at_local || "--";
+                const genAge = computeAgeMinutes(data.generated_at_utc, null);
+                document.getElementById("liveUpdatedBadge").textContent =
+                    genAge !== null ? `Aktualizované: ${genLocal} (pred ${genAge} min)` : `Aktualizované: ${genLocal}`;
+
+                // Počasie
+                const wsLatest = ws.latest || {};
+                const wsVals = wsLatest.values || {};
+                const temp = wsVals["Teplota (°C)"];
+                const humidity = wsVals["Vlhkosť (%)"];
+                const windSpeed = wsVals["Rýchlosť vetra (km/h)"];
+                const windDirDeg = wsVals["Smer vetra (°)"];
+                const pressure = wsVals["Tlak (hPa)"];
+                const precipRate = Number(wsVals["Intenzita zrážok (mm/h)"] || 0);
+                const precipTotal = Number(wsVals["Zrážky spolu (mm)"] || 0);
+
+                document.getElementById("liveTemp").textContent =
+                    temp !== undefined ? `${formatSkNum(temp, 1)} °C` : "-- °C";
+
+                let cond = "Bez zrážok";
+                if (precipRate > 0 || precipTotal > 0) {
+                    cond = (!isNaN(Number(temp)) && Number(temp) <= 0.5) ? "Sneženie" : "Zrážky";
+                } else if (!isNaN(Number(temp)) && Number(temp) <= 0) {
+                    cond = "Mrazivo • Bez zrážok";
+                }
+                document.getElementById("liveWeatherDesc").textContent = cond;
+
+                const cardinal = degreesToCardinal(windDirDeg);
+                document.getElementById("liveWind").textContent =
+                    windSpeed !== undefined ? `${formatSkNum(windSpeed, 1)} km/h${cardinal ? " (" + cardinal + ")" : ""}` : "-- km/h";
+                document.getElementById("liveHumidity").textContent =
+                    humidity !== undefined ? `${formatSkNum(humidity, 0)} %` : "-- %";
+                document.getElementById("livePressure").textContent =
+                    pressure !== undefined ? `${formatSkNum(pressure, 0)} hPa` : "-- hPa";
+                document.getElementById("livePrecip").textContent =
+                    wsVals["Zrážky spolu (mm)"] !== undefined ? `${formatSkNum(precipTotal, 1)} mm` : "-- mm";
+
+                if (wsLatest.measurement_time_local) {
+                    document.getElementById("liveWeatherTime").textContent = wsLatest.measurement_time_local.split(" ")[1] || wsLatest.measurement_time_local;
+                }
+
+                // AirGradient (Žilinská cesta)
+                const zilLatest = aqAirGrad.latest || {};
+                const pmZil = zilLatest.values ? zilLatest.values["PM2.5"] : null;
+                const infoZil = classifyPM25(pmZil);
+                const ageZil = computeAgeMinutes(zilLatest.measurement_time_utc, zilLatest.age_minutes);
+
+                document.getElementById("livePmZilinska").textContent = formatSkNum(pmZil, 1);
+                document.getElementById("liveStatusZilinska").textContent = infoZil.label;
+                document.getElementById("liveDotZilinska").style.backgroundColor = infoZil.color;
+                document.getElementById("liveAgeZilinska").textContent = ageZil !== null ? `pred ${ageZil} min` : "";
+
+                // Nettigo (Dolinka)
+                const dolLatest = aqNettigo.latest || {};
+                const pmDol = dolLatest.values ? dolLatest.values["PM2.5"] : null;
+                const infoDol = classifyPM25(pmDol);
+                const ageDol = computeAgeMinutes(dolLatest.measurement_time_utc, dolLatest.age_minutes);
+
+                document.getElementById("livePmDolinka").textContent = formatSkNum(pmDol, 1);
+                document.getElementById("liveStatusDolinka").textContent = infoDol.label;
+                document.getElementById("liveDotDolinka").style.backgroundColor = infoDol.color;
+                document.getElementById("liveAgeDolinka").textContent = ageDol !== null ? `pred ${ageDol} min` : "";
+
+                // Celkové AQI + podfarbenie celej karty
+                const validPms = [pmZil, pmDol].filter(v => v !== null && v !== undefined && !isNaN(Number(v))).map(Number);
+                const maxPm = validPms.length ? Math.max(...validPms) : null;
+                const aqiVal = calculateAQIfromPM25(maxPm);
+                const aqiInfo = classifyAQI(aqiVal);
+
+                document.getElementById("liveAqiVal").textContent = aqiVal !== null ? aqiVal : "--";
+                const badge = document.getElementById("liveAqiBadge");
+                badge.textContent = aqiInfo.label;
+                badge.style.backgroundColor = aqiInfo.badgeBg;
+                document.getElementById("liveOverviewCard").style.background = aqiInfo.cardBg;
+
+                // Kontrola čerstvosti dát
+                const stale = [];
+                if (genAge !== null && genAge > limitMinutes) stale.push(`Prehľad vygenerovaný pred ${genAge} min`);
+                const ageWs = computeAgeMinutes(wsLatest.measurement_time_utc, wsLatest.age_minutes);
+                if ((ageWs !== null && ageWs > limitMinutes) || wsLatest.fresh === false) stale.push(`Meteostanica (${ageWs ?? ">30"} min)`);
+                if ((ageZil !== null && ageZil > limitMinutes) || zilLatest.fresh === false) stale.push(`AirGradient (${ageZil ?? ">30"} min)`);
+                if ((ageDol !== null && ageDol > limitMinutes) || dolLatest.fresh === false) stale.push(`Nettigo (${ageDol ?? ">30"} min)`);
+                if (Array.isArray(data.warnings) && data.warnings.length) stale.push(...data.warnings);
+
+                if (stale.length) {
+                    msgEl.textContent = ` Niektoré údaje sú staršie ako ${limitMinutes} minút: ${stale.join(", ")}.`;
+                    banner.classList.remove("hidden");
+                } else {
+                    banner.classList.add("hidden");
+                }
+            } catch (err) {
+                console.error("Chyba načítania živého prehľadu:", err);
+                document.getElementById("liveUpdatedBadge").textContent = "Živé dáta nedostupné";
+                msgEl.textContent = ` Nepodarilo sa načítať aktuálny prehľad (${err.message}).`;
+                banner.classList.remove("hidden");
+            }
+        }
+
+        /* =========================================================
+           2. HISTORICKÉ GRAFY A POROVNÁVACÍ GRAF (CSV / CHART.JS)
+           ========================================================= */
+        const PROXY_URL = 'https://script.google.com/macros/s/AKfycbyftM5VzSufKdZ2FOsfp4WFFupTIbu3qZZ0T5iEIfJmBe7qqm_UUaEY1RpTtXcILZ4hbA/exec';
+        const wrapProxy = (url) => `${PROXY_URL}?url=${encodeURIComponent(url)}`;
+
+        const SENSORS = {
+            airgradient: {
+                name: 'AirGradient (Žilinská cesta)',
+                url: wrapProxy('https://docs.google.com/spreadsheets/d/e/2PACX-1vTOhtxwdpwTwP9ggvIqM6ErnWM9kva4oEGcMZIEouKfhXIjcqiAc5HY19VggPb5_r3MtO7en4k7M19k/pub?gid=0&single=true&output=csv'),
+                color: 'rgb(16, 185, 129)',
+                rows: null,
+                chartInstance: null
+            },
+            nettigo: {
+                name: 'Nettigo (Dolinka)',
+                url: wrapProxy('https://docs.google.com/spreadsheets/d/e/2PACX-1vRfsEOSu5IuNZqhmrBN8_muoyu1TYf7ATXpXxcGDYFb4UV7c_w_93hmZzzDQpdft5yRe5gm5tahpIoq/pub?gid=0&single=true&output=csv'),
+                color: 'rgb(249, 115, 22)',
+                rows: null,
+                chartInstance: null
+            },
+            shmu: {
+                name: 'SHMÚ (ul. Májová)',
+                url: wrapProxy('https://docs.google.com/spreadsheets/d/e/2PACX-1vSOMjELhWBLXAObnIv1LBR2Y3xRtYfCUcaxTMOz3c3WhLXCuArHsYi-fezhwn9c9MICboYHSArvxGyp/pub?gid=1561920617&single=true&output=csv'),
+                color: 'rgb(59, 130, 246)',
+                rows: null,
+                chartInstance: null
+            }
+        };
+
+        let compareChartInstance = null;
+
+        const MIN_HOURS = 18;
+        const MODES = {
+            who: {
+                pm25: { v: 15, name: 'PM2.5', txt: 'WHO 24-h smernica', hi: true },
+                pm10: { v: 45, name: 'PM10', txt: 'WHO 24-h smernica', hi: true }
+            },
+            sk: {
+                pm25: { v: 20, name: 'PM2.5', txt: 'SR ročný limit', hi: false },
+                pm10: { v: 50, name: 'PM10', txt: 'SR denný limit', hi: true }
+            }
+        };
+        const SK_ANNUAL = { pm25: 20, pm10: 40 };
+        const MET = ['pm25', 'pm10', 'hum'];
+        const CFG = {
+            pm25: { label: 'PM2.5 (µg/m³)', axis: 'y' },
+            pm10: { label: 'PM10 (µg/m³)', axis: 'y', color: 'rgb(168, 85, 247)' },
+            hum: { label: 'Vlhkosť (%)', axis: 'y1', color: 'rgb(14, 165, 233)' }
+        };
+
+        function parseNum(val) {
+            if (val === null || val === undefined || val === '') return null;
+            const n = parseFloat(String(val).trim().replace(/\s+/g, '').replace(',', '.'));
+            return isNaN(n) ? null : n;
+        }
+
+        const mk = (y, mo, d, h = 0, mi = 0, s = 0) => new Date(+y, mo - 1, +d, +h, +mi, +s);
+
+        function parseDate(v) {
+            const s = String(v ?? '').trim();
+            if (!s) return null;
+            let m = s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+            if (m) return mk(m[3], m[2], m[1], m[4], m[5], m[6]);
+            m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?$/);
+            if (m) return mk(m[1], m[2], m[3], m[4], m[5], m[6]);
+            const d = new Date(s);
+            return isNaN(d) ? null : d;
+        }
+
+        const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+        const hourFloor = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours());
+        const dayFloor = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const f1 = v => v.toFixed(1).replace('.', ',');
+        const fd = d => `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
+        const fmtPointLabel = (d, isDay) => isDay
+            ? fd(d)
+            : `${d.getDate()}.${d.getMonth() + 1}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+        function group(rows, floor) {
+            const g = new Map();
+            for (const r of rows) {
+                const f = floor(r.t), k = +f;
+                if (!g.has(k)) g.set(k, { t: f, pm25: [], pm10: [], hum: [] });
+                const o = g.get(k);
+                for (const m of MET) if (r[m] !== null) o[m].push(r[m]);
+            }
+            return [...g.values()].sort((a, b) => a.t - b.t);
+        }
+
+        function hourly(rows) {
+            return group(rows, hourFloor).map(o => ({ t: o.t, pm25: avg(o.pm25), pm10: avg(o.pm10), hum: avg(o.hum) }));
+        }
+
+        function daily(rows) {
+            return group(hourly(rows), dayFloor).map(o => {
+                const r = { t: o.t, part: false };
+                for (const m of MET) {
+                    if (o[m].length >= MIN_HOURS) r[m] = avg(o[m]);
+                    else { r[m] = null; if (o[m].length) r.part = true; }
+                }
+                return r;
+            });
+        }
+
+        function last24(rows) {
+            const h = hourly(rows.filter(r => r.t >= Date.now() - 864e5)), o = {};
+            for (const m of ['pm25', 'pm10']) {
+                const v = h.map(x => x[m]).filter(x => x !== null);
+                o[m] = v.length >= MIN_HOURS ? avg(v) : null;
+            }
+            return o;
+        }
+
+        function peak12(rows, from) {
+            const h = hourly(rows.filter(r => r.t >= from)).filter(x => x.pm10 !== null);
+            let best = null;
+            for (let i = 0; i < h.length; i++) {
+                const w = [];
+                for (let j = i; j >= 0 && h[i].t - h[j].t <= 11 * 36e5; j--) w.push(h[j].pm10);
+                if (w.length >= 9) {
+                    const a = avg(w);
+                    if (!best || a > best.v) best = { v: a, t: h[i].t };
+                }
+            }
+            return best;
+        }
+
+        function summaryHtml(mode, sel, days, rows, start) {
+            const L = MODES[mode], pms = sel.filter(m => m !== 'hum');
+            if (!L || !pms.length) return '';
+            const P = (cls, t) => `<p class="${cls}">${t}</p>`;
+            let h = '';
+            if (mode === 'who') {
+                for (const m of pms) {
+                    const { v: lim, name } = L[m];
+                    const ok = days.filter(d => d[m] !== null), over = ok.filter(d => d[m] > lim);
+                    if (!ok.length) {
+                        h += P('text-slate-500', `ℹ️ <b>${name}</b>: v zvolenom období nie je dosť dát na vyhodnotenie (treba aspoň ${MIN_HOURS} hodín denne).`);
+                    } else if (!over.length) {
+                        h += P('text-green-700', `✅ <b>${name}</b>: 24-hodinovú smernicu WHO (${lim} µg/m³) neprekročil ani jeden z ${ok.length} vyhodnotených dní.`);
+                    } else {
+                        const w = over.reduce((a, b) => b[m] > a[m] ? b : a);
+                        h += P('text-red-700 font-semibold', `⚠️ ${name}: 24-hodinovú smernicu WHO (${lim} µg/m³) prekročilo ${over.length} z ${ok.length} vyhodnotených dní (najhoršie ${fd(w.t)}: ${f1(w[m])} µg/m³)${over.length > 4 ? ' – viac než 3–4 dni ročne, ktoré WHO toleruje' : ''}.`);
+                    }
+                }
+                const cur = last24(rows);
+                h += P('text-slate-500', 'Posledných 24 h (priemer): ' + pms.map(m => cur[m] === null ? `${L[m].name}: málo dát` : `${L[m].name} ${f1(cur[m])} µg/m³ ${cur[m] > L[m].v ? '⚠️ nad smernicou' : '✅'}`).join(' · '));
+            } else {
+                const y = new Date().getFullYear(), yd = daily(rows.filter(r => r.t >= new Date(y, 0, 1)));
+                for (const m of pms) {
+                    const ok = yd.filter(d => d[m] !== null), lim = SK_ANNUAL[m], name = L[m].name;
+                    if (!ok.length) {
+                        h += P('text-slate-500', `ℹ️ <b>${name}</b>: od 1. 1. ${y} nie je dosť dát na vyhodnotenie.`);
+                        continue;
+                    }
+                    if (m === 'pm10') {
+                        const n = ok.filter(d => d.pm10 > 50).length, k = days.filter(d => d.pm10 !== null && d.pm10 > 50).length;
+                        h += P(n > 35 ? 'text-red-700 font-semibold' : 'text-slate-700', `${n > 35 ? '⚠️' : '✅'} PM10: od 1. 1. ${y} bolo ${n} z ${ok.length} vyhodnotených dní nad denným limitom 50 µg/m³ (zákon povoľuje najviac 35 dní v roku${n > 35 ? ' – orientačne prekročené' : ''}); v zvolenom období ${k}.`);
+                    }
+                    const mean = avg(ok.map(d => d[m]));
+                    h += P(mean > lim ? 'text-red-700 font-semibold' : 'text-slate-700', `${mean > lim ? '⚠️' : '✅'} ${name}: priemer od 1. 1. ${y} je ${f1(mean)} µg/m³ (ročný limit ${lim} µg/m³ platí pre celý rok).`);
+                }
+                const pk = sel.includes('pm10') ? peak12(rows, start) : null;
+                if (pk) {
+                    const hi = pk.v >= 100;
+                    h += P(hi ? 'text-red-700 font-semibold' : 'text-slate-500', `${hi ? '⚠️' : 'ℹ️'} Smogový prah PM10 (12-h kĺzavý priemer): najvyššia hodnota ${f1(pk.v)} µg/m³ (${fd(pk.t)} ${String(pk.t.getHours()).padStart(2, '0')}:00) – ${pk.v >= 150 ? 'nad výstražným prahom 150' : hi ? 'nad informačným prahom 100' : 'pod informačným prahom 100'} µg/m³.`);
+                }
+                h += P('text-slate-500', 'Údaje z lacných senzorov sú orientačné; zákonné limity sa posudzujú z referenčných meraní SHMÚ.');
+            }
+            return h;
+        }
+
+        const GAP_SHARE = 0.02;
+        function withGaps(arr, isDay) {
+            if (arr.length < 3) return arr;
+            const dt = arr.slice(1).map((p, i) => p.t - arr[i].t);
+            const step = [...dt].sort((a, b) => a - b)[dt.length >> 1];
+            const limit = isDay ? 1.5 * 864e5 : Math.max(3 * step, 2 * 36e5);
+            const n = Math.max(1, Math.round(GAP_SHARE * arr.length) - 1);
+            const out = [arr[0]];
+            arr.slice(1).forEach((p, i) => {
+                if (dt[i] > limit) for (let k = 0; k < n; k++) out.push({ t: arr[i].t, gap: true, pm25: null, pm10: null, hum: null });
+                out.push(p);
+            });
+            return out;
+        }
+
+        /* --- Porovnávací graf (AirGradient vs. Nettigo PM2.5) --- */
+        function updateCompareChart() {
+            const agRows = SENSORS.airgradient.rows;
+            const netRows = SENSORS.nettigo.rows;
+            if (!agRows && !netRows) return;
+
+            const spanVal = document.getElementById('compTimeRange').value;
+            const aggVal = document.querySelector('input[name="compAgg"]:checked').value;
+            const showWho24 = document.getElementById('compWho24').checked;
+            const showWhoAnnual = document.getElementById('compWhoAnnual').checked;
+
+            const isD = aggVal === 'daily';
+            const isH = aggVal === 'hourly';
+            const span = { '24h': 1, '7d': 7, '30d': 30 }[spanVal];
+            const start = span ? new Date(Date.now() - span * 864e5) : new Date(0);
+            const d0 = dayFloor(start);
+
+            const prepSeries = (rows) => {
+                if (!rows || !rows.length) return [];
+                const inRange = rows.filter(r => r.t >= (isD ? d0 : start));
+                const processed = isD ? daily(inRange) : isH ? hourly(inRange) : inRange;
+                return withGaps(processed, isD);
+            };
+
+            const agPts = prepSeries(agRows);
+            const netPts = prepSeries(netRows);
+
+            // Zjednotená časová os z oboch senzorov
+            const bucketKey = (d) => isD ? +dayFloor(d) : isH ? +hourFloor(d) : Math.floor(+d / 300000) * 300000;
+            const timelineMap = new Map();
+
+            const registerPoints = (pts, targetProp) => {
+                pts.forEach((p, idx) => {
+                    if (p.gap) {
+                        timelineMap.set(`gap_${targetProp}_${idx}_${+p.t}`, { t: p.t, gap: true, ag: null, net: null });
+                        return;
+                    }
+                    const k = bucketKey(p.t);
+                    if (!timelineMap.has(k)) {
+                        timelineMap.set(k, { t: p.t, gap: false, ag: null, net: null });
+                    }
+                    const entry = timelineMap.get(k);
+                    if (p.pm25 !== null && p.pm25 !== undefined) {
+                        entry[targetProp] = p.pm25;
+                    }
+                });
+            };
+
+            registerPoints(agPts, 'ag');
+            registerPoints(netPts, 'net');
+
+            const unified = [...timelineMap.values()].sort((a, b) => a.t - b.t);
+            const labels = unified.map(u => u.gap ? '' : fmtPointLabel(u.t, isD));
+            const agData = unified.map(u => u.ag);
+            const netData = unified.map(u => u.net);
+
+            const datasets = [
+                {
+                    label: 'AirGradient – Žilinská cesta (PM2.5)',
+                    data: agData,
+                    borderColor: SENSORS.airgradient.color,
+                    backgroundColor: SENSORS.airgradient.color,
+                    borderWidth: 2.2,
+                    tension: 0.2,
+                    fill: false,
+                    spanGaps: false,
+                    pointRadius: isD ? 3 : 0,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: 'Nettigo – Dolinka (PM2.5)',
+                    data: netData,
+                    borderColor: SENSORS.nettigo.color,
+                    backgroundColor: SENSORS.nettigo.color,
+                    borderWidth: 2.2,
+                    tension: 0.2,
+                    fill: false,
+                    spanGaps: false,
+                    pointRadius: isD ? 3 : 0,
+                    pointHoverRadius: 5
+                }
+            ];
+
+            if (showWho24) {
+                datasets.push({
+                    label: 'WHO 24-h smernica PM2.5 (15 µg/m³)',
+                    data: unified.map(() => 15),
+                    borderColor: '#ef4444',
+                    borderWidth: 1.6,
+                    borderDash: [6, 5],
+                    pointRadius: 0,
+                    fill: false
+                });
+            }
+
+            if (showWhoAnnual) {
+                datasets.push({
+                    label: 'WHO ročná smernica PM2.5 (5 µg/m³)',
+                    data: unified.map(() => 5),
+                    borderColor: '#f59e0b',
+                    borderWidth: 1.6,
+                    borderDash: [3, 4],
+                    pointRadius: 0,
+                    fill: false
+                });
+            }
+
+            if (compareChartInstance) compareChartInstance.destroy();
+            compareChartInstance = new Chart(document.getElementById('chartCompare'), {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 12 }
+                        },
+                        y: {
+                            type: 'linear',
+                            beginAtZero: true,
+                            title: { display: true, text: 'PM2.5 (µg/m³)' }
+                        }
+                    }
+                }
+            });
+
+            // Stručné porovnávacie zhrnutie pod grafom
+            const validAg = agData.filter(v => v !== null);
+            const validNet = netData.filter(v => v !== null);
+            const sumEl = document.getElementById('sumCompare');
+            const parts = [];
+            if (validAg.length) {
+                parts.push(`<span class="text-emerald-700 font-semibold">AirGradient (Žilinská cesta):</span> priemer <b>${f1(avg(validAg))} µg/m³</b>, maximum <b>${f1(Math.max(...validAg))} µg/m³</b>`);
+            }
+            if (validNet.length) {
+                parts.push(`<span class="text-orange-600 font-semibold">Nettigo (Dolinka):</span> priemer <b>${f1(avg(validNet))} µg/m³</b>, maximum <b>${f1(Math.max(...validNet))} µg/m³</b>`);
+            }
+            sumEl.innerHTML = parts.length
+                ? `<p class="text-slate-700">📊 Súhrn PM2.5 za zvolené obdobie: ${parts.join(' &nbsp;|&nbsp; ')}.</p>`
+                : `<p class="text-slate-500">ℹ️ Pre zvolené obdobie nie sú dostupné porovnávacie dáta.</p>`;
+        }
+
+        /* --- Jednotlivé grafy (AirGradient, Nettigo, SHMÚ) s vlastnými voľbami --- */
+        function getSensorMetrics(key) {
+            return [...document.querySelectorAll(`input[type="checkbox"][data-sensor="${key}"]:checked`)]
+                .map(el => el.dataset.metric);
+        }
+
+        function updateChart(key) {
+            const S = SENSORS[key];
+            if (!S || !S.rows) return;
+
+            const sel = getSensorMetrics(key);
+            const modeEl = document.querySelector(`input[name="limit-${key}"]:checked`);
+            const mode = modeEl ? modeEl.value : 'none';
+            const L = MODES[mode] || {};
+
+            const aggEl = document.querySelector(`input[name="agg-${key}"]:checked`);
+            const aggVal = aggEl ? aggEl.value : 'daily';
+            const isH = aggVal === 'hourly';
+            const isD = aggVal === 'daily';
+
+            const rangeEl = document.getElementById(`range-${key}`);
+            const span = { '24h': 1, '7d': 7, '30d': 30 }[rangeEl ? rangeEl.value : '30d'];
+            const start = span ? new Date(Date.now() - span * 864e5) : new Date(0);
+            const d0 = dayFloor(start);
+
+            const days = daily(S.rows.filter(r => r.t >= d0));
+            const inRange = S.rows.filter(r => r.t >= start);
+            const pts = withGaps(isD ? days : isH ? hourly(inRange) : inRange, isD);
+            const lab = p => p.gap ? '' : fmtPointLabel(p.t, isD);
+
+            const over = new Set(days.filter(d => sel.some(m => L[m]?.hi && d[m] !== null && d[m] > L[m].v)).map(d => +d.t));
+            const keys = pts.map(p => p.gap ? null : +dayFloor(p.t)), bands = [];
+            keys.forEach((k, i) => {
+                if (!over.has(k)) return;
+                const b = bands[bands.length - 1];
+                if (b && b[1] === i - 1 && keys[i - 1] === k) b[1] = i; else bands.push([i, i]);
+            });
+
+            const suffix = isH ? ' [hodinový priemer]' : isD ? ' [denný priemer]' : '';
+            const ds = [];
+            sel.forEach(m => {
+                const color = m === 'pm25' ? S.color : CFG[m].color, w = L[m];
+                const vals = pts.map(p => p[m]);
+                const hot = v => isD && w?.hi && v !== null && v > w.v;
+                ds.push({
+                    label: CFG[m].label + suffix, data: vals, borderColor: color, backgroundColor: color,
+                    borderWidth: 2, tension: 0.2, fill: false, yAxisID: CFG[m].axis, pointHoverRadius: 5,
+                    pointRadius: vals.map(v => hot(v) ? 6 : isD ? 3 : 0),
+                    pointBackgroundColor: vals.map(v => hot(v) ? '#dc2626' : color)
+                });
+                if (w) ds.push({
+                    label: `${w.txt} ${w.name} (${w.v})${w.hi ? (isD ? '' : ' – platí pre denný priemer') : ' – platí pre ročný priemer'}`,
+                    data: vals.map(() => w.v), borderColor: !w.hi ? '#f59e0b' : m === 'pm25' ? '#ef4444' : '#be123c',
+                    borderWidth: 1.5, borderDash: [5, 5], pointRadius: 0, fill: false, yAxisID: 'y'
+                });
+            });
+
+            const cap = key[0].toUpperCase() + key.slice(1);
+            if (S.chartInstance) S.chartInstance.destroy();
+            S.chartInstance = new Chart(document.getElementById('chart' + cap), {
+                type: 'line',
+                data: { labels: pts.map(lab), datasets: ds },
+                plugins: [{
+                    id: 'bands',
+                    beforeDatasetsDraw(c) {
+                        const { ctx, chartArea: a, scales: { x } } = c;
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+                        for (const [i, j] of bands) {
+                            const l = Math.max(x.getPixelForValue(i - 0.5), a.left), r = Math.min(x.getPixelForValue(j + 0.5), a.right);
+                            ctx.fillRect(l, a.top, r - l, a.bottom - a.top);
+                        }
+                        ctx.restore();
+                    }
+                }],
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+                        y: { type: 'linear', display: true, position: 'left', beginAtZero: true, title: { display: true, text: 'PM (µg/m³)' } },
+                        y1: { type: 'linear', display: sel.includes('hum'), position: 'right', beginAtZero: true, max: 100,
+                              title: { display: true, text: 'Vlhkosť (%)' }, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+            document.getElementById('sum' + cap).innerHTML = summaryHtml(mode, sel, days, S.rows, start);
+        }
+
+        async function loadAllCsvData() {
+            const st = document.getElementById('statusMessage');
+            st.classList.remove('hidden');
+            const pick = (r, ...ks) => { for (const k of ks) if (r[k] !== undefined && r[k] !== '') return parseNum(r[k]); return null; };
+
+            await Promise.all(Object.entries(SENSORS).map(async ([key, S]) => {
+                try {
+                    const res = await fetch(S.url);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const { data } = Papa.parse(await res.text(), { header: true, skipEmptyLines: true });
+                    S.rows = data.map(r => ({
+                        t: parseDate(r['Čas merania'] || r['Čas stiahnutia']),
+                        pm25: pick(r, 'PM2.5 (µg/m³)', 'PM2.5'),
+                        pm10: pick(r, 'PM10 (µg/m³)', 'PM10'),
+                        hum: pick(r, 'Vlhkosť')
+                    })).filter(r => r.t).sort((a, b) => a.t - b.t);
+                    updateChart(key);
+                } catch (e) {
+                    console.error('Chyba pri načítaní ' + key + ':', e);
+                    document.getElementById('sum' + key[0].toUpperCase() + key.slice(1)).textContent = '⚠️ Dáta sa nepodarilo načítať.';
+                }
+            }));
+
+            updateCompareChart();
+            st.classList.add('hidden');
+        }
+
+        async function refreshEverything() {
+            const icon = document.getElementById('refreshIcon');
+            icon.classList.add('spin');
+            try {
+                await Promise.all([loadLiveOverview(), loadAllCsvData()]);
+            } finally {
+                icon.classList.remove('spin');
+            }
+        }
+
+        // Stiahnutie zdrojového kódu stránky
+        function downloadSourceCode() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Udalosti pre Porovnávací graf
+        document.getElementById('compTimeRange').addEventListener('change', updateCompareChart);
+        document.getElementById('compWho24').addEventListener('change', updateCompareChart);
+        document.getElementById('compWhoAnnual').addEventListener('change', updateCompareChart);
+        document.querySelectorAll('input[name="compAgg"]').forEach(el => el.addEventListener('change', updateCompareChart));
+
+        // Udalosti pre jednotlivé grafy (AirGradient, Nettigo, SHMÚ)
+        Object.keys(SENSORS).forEach(key => {
+            document.querySelectorAll(`input[type="checkbox"][data-sensor="${key}"]`)
+                .forEach(el => el.addEventListener('change', () => updateChart(key)));
+            document.getElementById(`range-${key}`)
+                .addEventListener('change', () => updateChart(key));
+            document.querySelectorAll(`input[name="agg-${key}"], input[name="limit-${key}"]`)
+                .forEach(el => el.addEventListener('change', () => updateChart(key)));
+        });
+
+        // Prekreslenie SHMÚ grafu po otvorení <details>, aby mal správne rozmery
+        document.getElementById('shmuDetails').addEventListener('toggle', (e) => {
+            if (e.target.open) {
+                updateChart('shmu');
+            }
+        });
+
+        document.getElementById('refreshBtn').addEventListener('click', refreshEverything);
+
+        // Počiatočné načítanie + pravidelná obnova živého prehľadu každých 5 minút
+        refreshEverything();
+        setInterval(loadLiveOverview, 5 * 60 * 1000);
+    </script>
+</body>
+</html>
