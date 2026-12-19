@@ -962,8 +962,12 @@
             const windSpeed = wsVals["Rýchlosť vetra (km/h)"];
             const windDirDeg = wsVals["Smer vetra (°)"];
             const pressure = wsVals["Tlak (hPa)"];
-            const precipRate = wsVals["Intenzita zrážok (mm/h)"];
-            const precipTotal = wsVals["Zrážky spolu (mm)"];
+            // Zrážky sa berú zo samostatnej meteostanice Lučanská.
+            const precipStation = sources.precipitation_station || {};
+            const precipLatest = precipStation.latest || {};
+            const precipVals = precipLatest.values || {};
+            const precipRate = precipVals["Intenzita zrážok (mm/h)"];
+            const precipTotal = precipVals["Zrážky spolu (mm)"];
 
             document.getElementById("tempValue").textContent =
                 temp !== undefined ? `${formatNumber(temp, 1)} °C` : "-- °C";
@@ -1040,6 +1044,11 @@
             const ageWs = computeAgeMinutes(wsLatest.measurement_time_utc, wsLatest.age_minutes);
             if ((ageWs !== null && ageWs > limitMinutes) || wsLatest.fresh === false) {
                 staleReasons.push(`Meteostanica má údaje staré ${ageWs ?? ">30"} min (${wsLatest.measurement_time_local || "neznámy čas"})`);
+            }
+
+            const agePrecip = computeAgeMinutes(precipLatest.measurement_time_utc, precipLatest.age_minutes);
+            if ((agePrecip !== null && agePrecip > limitMinutes) || precipLatest.fresh === false) {
+                staleReasons.push(`Meteostanica Lučanská – zrážky má údaje staré ${agePrecip ?? ">30"} min (${precipLatest.measurement_time_local || "neznámy čas"})`);
             }
 
             if ((ageZil !== null && ageZil > limitMinutes) || zilinskaLatest.fresh === false) {
